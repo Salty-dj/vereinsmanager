@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageTabs } from "@/components/page-tabs";
 
 const tabs = [
   { href: "/lager", label: "Bestand & Buchen" },
@@ -12,17 +12,5 @@ export function StockTabs({
 }: {
   current: (typeof tabs)[number]["href"];
 }) {
-  return (
-    <nav aria-label="Lager-Bereiche" className="stock-tabs">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          aria-current={tab.href === current ? "page" : undefined}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
-  );
+  return <PageTabs label="Lager-Bereiche" tabs={tabs} current={current} />;
 }

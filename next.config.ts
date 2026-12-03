@@ -5,8 +5,8 @@ const config: NextConfig = {
     ? [`${process.env.CODESPACE_NAME}-3000.app.github.dev`]
     : [],
   output: "standalone",
-  serverExternalPackages: ["pdf-parse", "exceljs"],
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  serverExternalPackages: ["pdf-parse", "exceljs", "sharp"],
+  experimental: { serverActions: { bodySizeLimit: "10mb" } },
   async headers() {
     return [
       {

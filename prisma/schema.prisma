@@ -59,20 +59,23 @@ enum PaymentType {
 }
 
 model User {
-  id                 String         @id @default(cuid())
-  email              String         @unique
+  id                 String               @id @default(cuid())
+  email              String               @unique
   name               String
   passwordHash       String
-  active             Boolean        @default(true)
-  mustChangePassword Boolean        @default(true)
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  active             Boolean              @default(true)
+  mustChangePassword Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
   roles              UserRole[]
   sessions           Session[]
   member             Member?
   auditLogs          AuditLog[]
   notifications      Notification[]
-  tasks              Task[]
+  tasks              Task[]               @relation("TaskAssignee")
+  createdTasks       Task[]               @relation("TaskCreator")
+  taskComments       TaskComment[]
+  checklistRuns      ChecklistExecution[]
   attachments        Attachment[]
 
   @@index([active])
@@ -141,15 +144,15 @@ model Member {
 }
 
 model Team {
-  id        String       @id @default(cuid())
-  name      String       @unique
-  ageGroup  String?
-  managerId String?
-  manager   Member?      @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
-  members   TeamMember[]
-  shifts    DutyShift[]
-  hallShifts HallShift[]
-  hallMatches HallMatch[]
+  id           String            @id @default(cuid())
+  name         String            @unique
+  ageGroup     String?
+  managerId    String?
+  manager      Member?           @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
+  members      TeamMember[]
+  shifts       DutyShift[]
+  hallShifts   HallShift[]
+  hallMatches  HallMatch[]
   hallManagers HallTeamManager[]
 }
 
@@ -185,9 +188,11 @@ model Event {
 }
 
 model DutyType {
-  id     String      @id @default(cuid())
-  name   String      @unique
-  shifts DutyShift[]
+  id                  String             @id @default(cuid())
+  name                String             @unique
+  checklistTemplateId String?
+  checklistTemplate   ChecklistTemplate? @relation(fields: [checklistTemplateId], references: [id], onDelete: SetNull)
+  shifts              DutyShift[]
 }
 
 model DutyShift {
@@ -259,6 +264,7 @@ model ChecklistTemplate {
   archived   Boolean              @default(false)
   items      ChecklistItem[]
   executions ChecklistExecution[]
+  dutyTypes  DutyType[]
 }
 
 model ChecklistItem {
@@ -277,12 +283,17 @@ model ChecklistExecution {
   templateId  String
   shiftId     String?
   memberId    String?
+  userId      String?
   completedAt DateTime?
   createdAt   DateTime          @default(now())
   template    ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
   shift       DutyShift?        @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   member      Member?           @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   results     ChecklistResult[]
+
+  @@index([userId, completedAt])
+  @@index([shiftId])
 }
 
 model ChecklistResult {
@@ -305,15 +316,31 @@ model Task {
   highPriority  Boolean        @default(false)
   dueAt         DateTime?
   assigneeId    String?
+  createdById   String?
   eventId       String?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
-  assignee      User?          @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignee      User?          @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  comments      TaskComment[]
   event         Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
   damageReports DamageReport[]
 
   @@index([assigneeId, status])
+  @@index([createdById])
   @@index([eventId])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  authorId  String?
+  body      String
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
 }
 
 model DamageReport {
@@ -522,18 +549,26 @@ model Notification {
 }
 
 model Attachment {
-  id         String   @id @default(cuid())
+  id         String             @id @default(cuid())
   ownerId    String?
-  storageKey String   @unique
+  storageKey String             @unique
   name       String
   mimeType   String
   sizeBytes  Int
   entityType String
   entityId   String
-  createdAt  DateTime @default(now())
-  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt  DateTime           @default(now())
+  owner      User?              @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  content    AttachmentContent?
 
   @@index([entityType, entityId])
+}
+
+/// Dateiinhalt in der Datenbank (Fotos zu Aufgaben). Nur über die App abrufbar.
+model AttachmentContent {
+  attachmentId String     @id
+  bytes        Bytes
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {
@@ -563,19 +598,19 @@ enum HallTaskKind {
 }
 
 model HallPlan {
-  id          String    @id @default(cuid())
-  title       String
-  venue       String
-  day         String
-  startsAt    DateTime
-  endsAt      DateTime
-  notes       String    @default("")
-  publishedAt DateTime?
-  rules       Json?
-  revision    Int       @default(0)
-  generatedKey String?  @unique
-  shifts      HallShift[]
-  tasks       HallTask[]
+  id           String      @id @default(cuid())
+  title        String
+  venue        String
+  day          String
+  startsAt     DateTime
+  endsAt       DateTime
+  notes        String      @default("")
+  publishedAt  DateTime?
+  rules        Json?
+  revision     Int         @default(0)
+  generatedKey String?     @unique
+  shifts       HallShift[]
+  tasks        HallTask[]
 
   @@index([day])
 }
@@ -591,31 +626,31 @@ model HallTeamManager {
 }
 
 model HallShift {
-  id              String        @id @default(cuid())
-  planId          String
-  teamId          String?
-  startsAt        DateTime
-  endsAt          DateTime
-  requiredHelpers Int
-  helperNames     String[]      @default([])
-  staffingRevision Int         @default(0)
-  locked          Boolean       @default(false)
-  conflict        String        @default("")
-  plan            HallPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
-  team            Team?         @relation(fields: [teamId], references: [id], onDelete: Restrict)
-  members         Member[]
+  id               String   @id @default(cuid())
+  planId           String
+  teamId           String?
+  startsAt         DateTime
+  endsAt           DateTime
+  requiredHelpers  Int
+  helperNames      String[] @default([])
+  staffingRevision Int      @default(0)
+  locked           Boolean  @default(false)
+  conflict         String   @default("")
+  plan             HallPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  team             Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  members          Member[]
 
   @@index([planId, startsAt])
   @@index([teamId, startsAt])
 }
 
 model HallTask {
-  id      String @id @default(cuid())
-  planId  String
-  kind    HallTaskKind
-  helperNames String[] @default([])
-  plan    HallPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  members Member[]
+  id          String       @id @default(cuid())
+  planId      String
+  kind        HallTaskKind
+  helperNames String[]     @default([])
+  plan        HallPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  members     Member[]
 
   @@unique([planId, kind])
 }

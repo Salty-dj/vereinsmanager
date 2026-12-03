@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   LayoutDashboard,
+  ListChecks,
+  ListTodo,
   Settings,
   ShieldCheck,
   Users,
@@ -30,8 +32,14 @@ export function Navigation({
     ...(ready
       ? [{ href: "/hallenbewirtung", label: "Hallenbewirtung", icon: Utensils }]
       : []),
+    ...(ready
+      ? [
+          { href: "/aufgaben", label: "Aufgaben", icon: ListTodo },
+          { href: "/checklisten", label: "Checklisten", icon: ListChecks },
+        ]
+      : []),
     ...(stock
-      ? [{ href: "/lager", label: "Lager & Einkauf", icon: Warehouse }]
+      ?[{ href: "/lager", label: "Lager & Einkauf", icon: Warehouse }]
       : []),
     ...(members
       ? [{ href: "/mitglieder", label: "Mitglieder & Teams", icon: Users }]

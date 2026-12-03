@@ -22,6 +22,14 @@ Teil 1 implementiert (Seite `/lager`, Rolle Lagerverantwortlicher oder Vereinsad
 
 Vorlagen, historisierte Ausführungen mit Titel-/Pflichtfeld-Snapshots, Aufgabenzuordnung, Kommentare und gesicherte Anhänge. Vor Dateiuploads MIME-/Größen-/Dateisignaturprüfung, privater Speicher und autorisierter Abruf implementieren. Uploads sind in Phase 1 bewusst nicht öffentlich erreichbar.
 
+Implementiert (Migration `20261203160000_tasks_checklists`):
+
+- `/aufgaben`: Aufgaben anlegen und zuweisen (Vereinsadministration), Stand ändern (zuständige Person oder Verwaltung), Kommentare. Sichtbar sind Aufgaben für die Verwaltung, die zuständige und die meldende Person. Zuweisung erzeugt eine Mitteilung.
+- Schaden melden (alle Angemeldeten): wird zur Aufgabe mit `DamageReport`, Mitteilung an alle Vereinsadministratoren.
+- Fotos: höchstens 3 je Meldung oder Kommentar. Im Browser verkleinert, auf dem Server an den Dateibytes geprüft (JPEG/PNG/WebP), mit `sharp` auf 1600 px und JPEG ohne Metadaten (z. B. GPS) umgerechnet und in `AttachmentContent` (bytea) gespeichert. Abruf nur über `/api/anhaenge/[id]` für Personen, die die Aufgabe sehen. `/api/health` meldet `photos: ok`, wenn die Bildverarbeitung läuft.
+- `/checklisten`: Vorlagen (ein Punkt pro Zeile, `*` = Pflicht), Ausführung mit Kopie der Punkte, Zwischenspeichern, Abschließen nur mit allen Pflichtpunkten, Bemerkungen, Verlauf.
+- Dienstarten können eine Checkliste haben. Eingeteilte Helfer starten sie auf der Übersicht; je Dienst entsteht nur eine Ausführung.
+
 ## Phase 5 – Veranstaltungen
 
 Spieltage mit Personal-, Checklisten-, Artikel- und Budgetplanung, Reservierungen, Einkaufsbedarf und Nachbereitung.

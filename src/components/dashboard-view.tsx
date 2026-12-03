@@ -2,6 +2,7 @@ import { ArrowRight, MapPin, ShieldCheck, Warehouse } from "lucide-react";
 import Link from "next/link";
 import type { getDashboard } from "@/lib/dashboard";
 import { teamColor } from "@/lib/team-color";
+import { WorkForm } from "@/components/work-form";
 export type DashboardData = Awaited<ReturnType<typeof getDashboard>>;
 const tz = "Europe/Berlin";
 const dateFormat = new Intl.DateTimeFormat("de-DE", {
@@ -33,13 +34,45 @@ function seasonLabel(today: Date) {
   const year = Number(part(today, { year: "numeric" }));
   const month = Number(part(today, { month: "numeric" }));
   const start = month >= 7 ? year : year - 1;
-  const d = new Date(Date.UTC(year, month - 1, Number(part(today, { day: "numeric" }))));
+  const d = new Date(
+    Date.UTC(year, month - 1, Number(part(today, { day: "numeric" }))),
+  );
   const weekday = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - weekday);
   const firstDay = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   const week = Math.ceil(((+d - +firstDay) / 86400000 + 1) / 7);
   return `Spielzeit ${start}/${String(start + 1).slice(2)} · Woche ${week}`;
 }
+/** Checkliste zum Dienst: starten oder weitermachen. */
+function ShiftChecklist({
+  shiftId,
+  templateId,
+  run,
+}: {
+  shiftId: string;
+  templateId: string | null;
+  run?: { id: string; done: boolean };
+}) {
+  if (!templateId) return null;
+  if (run)
+    return (
+      <Link className="return-link" href={`/checklisten/${run.id}`}>
+        {run.done ? "Checkliste ansehen ✓" : "Checkliste weitermachen"}
+      </Link>
+    );
+  return (
+    <WorkForm
+      operation="start"
+      label="Checkliste zum Dienst starten"
+      compact
+      className="shift-checklist"
+    >
+      <input type="hidden" name="templateId" value={templateId} />
+      <input type="hidden" name="shiftId" value={shiftId} />
+    </WorkForm>
+  );
+}
+
 function Sheet({
   title,
   note,
@@ -139,20 +172,29 @@ export function DashboardView({
                   </div>
                 </dl>
                 <Link className="btn btn-primary" href="/dienste?ansicht=meine">
-                  Meine Dienste öffnen <ArrowRight size={18} aria-hidden="true" />
+                  Meine Dienste öffnen{" "}
+                  <ArrowRight size={18} aria-hidden="true" />
                 </Link>
+                <ShiftChecklist
+                  shiftId={next.shift.id}
+                  templateId={next.shift.type.checklistTemplateId}
+                  run={data.shiftRuns[next.shift.id]}
+                />
               </div>
             </div>
           ) : (
             <div className="next-duty-body">
-              <p className="next-duty-name">Du bist gerade für keinen Dienst eingeteilt.</p>
+              <p className="next-duty-name">
+                Du bist gerade für keinen Dienst eingeteilt.
+              </p>
               <p className="muted">
                 {data.openPositions > 0
                   ? `Es sind noch ${data.openPositions} Plätze frei. Trag dich gern ein.`
                   : "Sobald neue Dienste geplant sind, findest du sie in der Dienstübersicht."}
               </p>
               <Link className="btn btn-primary" href="/dienste">
-                Freie Dienste ansehen <ArrowRight size={18} aria-hidden="true" />
+                Freie Dienste ansehen{" "}
+                <ArrowRight size={18} aria-hidden="true" />
               </Link>
             </div>
           )}
@@ -205,7 +247,9 @@ export function DashboardView({
                 <tbody>
                   {data.weekShifts.map((shift, index) => (
                     <tr key={shift.id}>
-                      <td className="week-nr">{String(index + 1).padStart(2, "0")}</td>
+                      <td className="week-nr">
+                        {String(index + 1).padStart(2, "0")}
+                      </td>
                       <td className="week-day">
                         <strong>{dateFormat.format(shift.startsAt)}</strong>
                         <span>
@@ -216,20 +260,27 @@ export function DashboardView({
                       <td>
                         <strong>{shift.typeName}</strong>
                         <span className="team-key">
-                          <i style={{ background: teamColor(shift.teamName) }} />
+                          <i
+                            style={{ background: teamColor(shift.teamName) }}
+                          />
                           {shift.teamName ?? "Vereinsweit"}
                         </span>
                       </td>
                       <td>
                         <ul className="slots" aria-label="Plätze">
                           {shift.taken.map((slot) => (
-                            <li key={slot.id} className={slot.mine ? "is-mine" : "is-taken"}>
+                            <li
+                              key={slot.id}
+                              className={slot.mine ? "is-mine" : "is-taken"}
+                            >
                               {slot.label}
                             </li>
                           ))}
                           {Array.from({ length: shift.open }, (_, i) => (
                             <li key={`frei-${i}`} className="is-open">
-                              <Link href={`/dienste#${shift.id}`}>Eintragen</Link>
+                              <Link href={`/dienste#${shift.id}`}>
+                                Eintragen
+                              </Link>
                             </li>
                           ))}
                         </ul>
@@ -250,13 +301,21 @@ export function DashboardView({
               <ul className="rows">
                 {later.map((a) => (
                   <li key={a.id}>
-                    <span className="row-date">{dateFormat.format(a.shift.startsAt)}</span>
+                    <span className="row-date">
+                      {dateFormat.format(a.shift.startsAt)}
+                    </span>
                     <span>
                       <strong>{a.shift.type.name}</strong>
                       <small>
                         {timeFormat.format(a.shift.startsAt)}–
-                        {timeFormat.format(a.shift.endsAt)} Uhr · {a.shift.location}
+                        {timeFormat.format(a.shift.endsAt)} Uhr ·{" "}
+                        {a.shift.location}
                       </small>
+                      <ShiftChecklist
+                        shiftId={a.shift.id}
+                        templateId={a.shift.type.checklistTemplateId}
+                        run={data.shiftRuns[a.shift.id]}
+                      />
                     </span>
                   </li>
                 ))}
@@ -273,7 +332,9 @@ export function DashboardView({
               <ul className="rows">
                 {data.events.map((e) => (
                   <li key={e.id}>
-                    <span className="row-date">{dateFormat.format(e.startsAt)}</span>
+                    <span className="row-date">
+                      {dateFormat.format(e.startsAt)}
+                    </span>
                     <span>
                       <strong>{e.title}</strong>
                       <small>
@@ -293,7 +354,11 @@ export function DashboardView({
           </Sheet>
           <Sheet
             title={data.club ? "Offene Aufgaben" : "Meine Aufgaben"}
-            note="Aufgaben und Checklisten folgen in Phase 4."
+            note={
+              <Link href="/aufgaben">
+                Alle Aufgaben <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            }
           >
             {data.openTasks.length ? (
               <ul className="rows">
@@ -303,17 +368,25 @@ export function DashboardView({
                       {t.dueAt ? dateFormat.format(t.dueAt) : "–"}
                     </span>
                     <span>
-                      <strong>{t.title}</strong>
-                      <small>{t.dueAt ? "Fällig an diesem Tag" : "Ohne Fälligkeitsdatum"}</small>
+                      <Link href={`/aufgaben/${t.id}`}>
+                        <strong>{t.title}</strong>
+                      </Link>
+                      <small>
+                        {t.dueAt
+                          ? "Fällig an diesem Tag"
+                          : "Ohne Fälligkeitsdatum"}
+                      </small>
                     </span>
-                    {t.highPriority && <span className="badge is-open">Wichtig</span>}
+                    {t.highPriority && (
+                      <span className="badge is-open">Wichtig</span>
+                    )}
                   </li>
                 ))}
               </ul>
             ) : (
               <Empty
                 title="Alles erledigt"
-                text="Hier findest du zukünftig deine offenen Aufgaben und Schadensmeldungen."
+                text="Etwas kaputt? Unter Aufgaben kannst du einen Schaden melden."
               />
             )}
           </Sheet>
@@ -321,8 +394,8 @@ export function DashboardView({
             title="Mitteilungen"
             note={
               <>
-                <ShieldCheck size={16} aria-hidden="true" /> Nur für dein Benutzerkonto
-                sichtbar.
+                <ShieldCheck size={16} aria-hidden="true" /> Nur für dein
+                Benutzerkonto sichtbar.
               </>
             }
           >
@@ -330,7 +403,9 @@ export function DashboardView({
               <ul className="rows">
                 {data.notifications.map((n) => (
                   <li key={n.id} className={n.readAt ? undefined : "is-new"}>
-                    <span className="row-date">{dateFormat.format(n.createdAt)}</span>
+                    <span className="row-date">
+                      {dateFormat.format(n.createdAt)}
+                    </span>
                     <span>
                       <strong>{n.title}</strong>
                       <small>{n.body}</small>
@@ -358,7 +433,9 @@ export function DashboardView({
             {data.club && (
               <div>
                 <h3>Dienstbesetzung</h3>
-                <strong>{data.coverage === null ? "–" : `${data.coverage} %`}</strong>
+                <strong>
+                  {data.coverage === null ? "–" : `${data.coverage} %`}
+                </strong>
                 <div
                   className="progress-track"
                   role="img"
@@ -377,7 +454,9 @@ export function DashboardView({
               <div>
                 <h3>Lagerwert</h3>
                 <strong>{money(data.stockValueCents)}</strong>
-                <small>{data.stockWarnings.length} Artikel unter Mindestbestand</small>
+                <small>
+                  {data.stockWarnings.length} Artikel unter Mindestbestand
+                </small>
               </div>
             )}
             {data.finance && (
@@ -396,7 +475,8 @@ export function DashboardView({
               </h3>
               {data.stockWarnings.map((p) => (
                 <p key={p.id}>
-                  {p.name}: {p.quantity} {p.unit} · Mindestbestand {p.minimumStock}
+                  {p.name}: {p.quantity} {p.unit} · Mindestbestand{" "}
+                  {p.minimumStock}
                 </p>
               ))}
               <Link className="return-link" href="/lager">
@@ -418,7 +498,10 @@ export function DashboardView({
                     {t.name}
                   </span>
                   <strong>
-                    {t.hours.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Std.
+                    {t.hours.toLocaleString("de-DE", {
+                      maximumFractionDigits: 1,
+                    })}{" "}
+                    Std.
                   </strong>
                 </div>
               ))}

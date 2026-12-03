@@ -140,6 +140,14 @@ export async function getDashboard(user: User) {
       },
     }),
   ]);
+  // Checklisten, die zu den eigenen Diensten schon gestartet wurden.
+  const runs = await db.checklistExecution.findMany({
+    where: { shiftId: { in: assignments.map((a) => a.shift.id) } },
+    select: { id: true, shiftId: true, completedAt: true },
+  });
+  const shiftRuns = Object.fromEntries(
+    runs.map((r) => [r.shiftId!, { id: r.id, done: !!r.completedAt }]),
+  );
   // Namen anderer Helfer nur für die Dienstplanung, sonst nur "Belegt".
   const weekShifts = weekRows.map((shift) => {
     const manager = managesShift(access, shift.teamId);
@@ -175,6 +183,7 @@ export async function getDashboard(user: User) {
     weekShifts,
     events,
     assignments,
+    shiftRuns,
     openTasks,
     taskCount,
     notifications,

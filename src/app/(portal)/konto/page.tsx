@@ -93,7 +93,7 @@ export default async function Account() {
             ],
             [
               "Checklisten & Aufgaben",
-              "Vorlagen, dienstbezogene Checklisten und Schadensmeldungen.",
+              "Aufgaben mit Kommentaren, Schadensmeldungen mit Fotos und Checklisten, auch passend zum Dienst.",
             ],
             [
               "Veranstaltungen",
@@ -109,14 +109,14 @@ export default async function Account() {
             ],
           ].map(([name, description], i) => (
             <li key={name}>
-              <span className={"phase-number " + (i < 3 ? "ready" : "")}>
+              <span className={"phase-number " + (i < 4 ? "ready" : "")}>
                 {i + 1}
               </span>
               <div>
                 <h3>
                   {name}
-                  <span className={"badge " + (i < 3 ? "green" : "")}>
-                    {i < 3 ? "Umgesetzt" : "Geplant"}
+                  <span className={"badge " + (i < 4 ? "green" : "")}>
+                    {i < 4 ? "Umgesetzt" : "Geplant"}
                   </span>
                 </h3>
                 <p>{description}</p>

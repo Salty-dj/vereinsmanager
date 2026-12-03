@@ -1,0 +1,82 @@
+"use client";
+import { useState } from "react";
+
+const MAX_SIDE = 1600;
+const MAX_FILES = 3;
+
+/** Verkleinert ein Foto im Browser, damit der Upload auch mobil schnell geht. */
+async function shrink(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas
+      .getContext("2d")!
+      .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.85),
+    );
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]*$/, "") + ".jpg", {
+      type: "image/jpeg",
+    });
+  } catch {
+    return file;
+  }
+}
+
+export function PhotoInput({
+  label = "Fotos (freiwillig, bis zu 3)",
+}: {
+  label?: string;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <label className="photo-input">
+      {label}
+      <input
+        type="file"
+        name="photos"
+        accept="image/*"
+        multiple
+        onChange={async (event) => {
+          const input = event.currentTarget;
+          const files = Array.from(input.files ?? []);
+          if (files.length > MAX_FILES) {
+            input.value = "";
+            setNote(`Bitte höchstens ${MAX_FILES} Fotos wählen.`);
+            return;
+          }
+          if (!files.length) return setNote("");
+          setBusy(true);
+          setNote("Fotos werden vorbereitet …");
+          const small = await Promise.all(files.map(shrink));
+          const transfer = new DataTransfer();
+          small.forEach((f) => transfer.items.add(f));
+          input.files = transfer.files;
+          setBusy(false);
+          setNote(
+            small.length === 1
+              ? "1 Foto ausgewählt."
+              : `${small.length} Fotos ausgewählt.`,
+          );
+        }}
+      />
+      {note && (
+        <small
+          className="muted"
+          aria-live="polite"
+          data-busy={busy || undefined}
+        >
+          {note}
+        </small>
+      )}
+    </label>
+  );
+}

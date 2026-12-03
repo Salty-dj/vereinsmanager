@@ -26,7 +26,7 @@ Mehrere Rollen kombinieren Rechte. Das Ausblenden von Links ist nur Bedienhilfe;
 - `.env` und Backups vor fremden Benutzern schützen. Unterschiedliche Datenbankzugänge für Laufzeit und Migration sind für die gehärtete Produktion empfohlen.
 - Keine E-Mail-Adresse oder Passwortwerte bei Anmeldefehlern protokollieren. Fehlversuche werden mit einem Hash des normalisierten Anmeldenamens gespeichert; Antworten unterscheiden nicht zwischen unbekanntem und falschem Konto.
 - Bei Passwortverlust muss ein berechtigter Serverbetreiber eine kontrollierte Passwortzurücksetzung durchführen. Es gibt in Phase 1 noch keinen E-Mail-Passwortreset. Kein neues Konto mit bekannten Standarddaten erzeugen und keine Hashes manuell als Klartext überschreiben.
-- Uploads sind bis zur Umsetzung der privaten Speicherung und Dateivalidierung nicht freigeschaltet. Die Attachment-Tabelle ist ausschließlich ein Schemafundament.
+- Uploads gibt es nur als Fotos zu Aufgaben und Schadensmeldungen: Prüfung der Dateibytes, Umrechnung ohne Metadaten, Speicherung in der Datenbank (`AttachmentContent`) und Abruf nur nach Berechtigungsprüfung über `/api/anhaenge/[id]`. Andere Dateiuploads sind nicht freigeschaltet.
 - Sicherheitsupdates regelmäßig mit separatem Branch und allen Prüfungen durchführen. Die CSP erlaubt Next.js-Inline-Hydration; Benutzereingaben werden als React-Text gerendert, nicht als HTML.
 
 ## Sicherung
