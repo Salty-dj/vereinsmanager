@@ -152,3 +152,110 @@ test("overview shows per-location stock, warnings and the author", async () => {
   const latest = data.movements.find((m) => m.product === row.name)!;
   expect(latest.author).toBe("DEMO lager");
 });
+
+test("an order is received in parts and closes itself when complete", async () => {
+  const [supplierId] = await updateStock(keeper, {
+    operation: "supplier",
+    id: null,
+    name: `DEMO Getränkemarkt ${key}`,
+    email: null,
+    phone: null,
+    address: null,
+  });
+  const before = await total(cellar);
+  const [orderId] = await updateStock(keeper, {
+    operation: "order",
+    supplierId,
+    lines: [{ id: productId, quantity: 20 }],
+  });
+  const order = await db.purchaseOrder.findUniqueOrThrow({
+    where: { id: orderId },
+    include: { items: true },
+  });
+  expect(order.status).toBe("ORDERED");
+  expect(order.items[0].priceCents).toBe(50);
+  const itemId = order.items[0].id;
+
+  await expect(
+    updateStock(keeper, {
+      operation: "receive",
+      orderId,
+      warehouseId: cellar,
+      lines: [{ id: itemId, quantity: 21 }],
+    }),
+  ).rejects.toThrow(/mehr eingetragen/);
+
+  const [movementId] = await updateStock(keeper, {
+    operation: "receive",
+    orderId,
+    warehouseId: cellar,
+    lines: [{ id: itemId, quantity: 12 }],
+  });
+  expect(await total(cellar)).toBe(before + 12);
+  expect(
+    (await db.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } }))
+      .status,
+  ).toBe("PARTIAL");
+  await expect(
+    updateStock(keeper, { operation: "reverse", movementId }),
+  ).rejects.toThrow(/Korrektur/);
+
+  await updateStock(keeper, {
+    operation: "receive",
+    orderId,
+    warehouseId: cellar,
+    lines: [{ id: itemId, quantity: 8 }],
+  });
+  expect(await total(cellar)).toBe(before + 20);
+  expect(
+    (await db.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } }))
+      .status,
+  ).toBe("RECEIVED");
+  await expect(
+    updateStock(keeper, { operation: "closeOrder", orderId }),
+  ).rejects.toThrow(/abgeschlossen/);
+});
+
+test("an order without deliveries is cancelled when closed", async () => {
+  const [supplierId] = await updateStock(keeper, {
+    operation: "supplier",
+    id: null,
+    name: `DEMO Metzger ${key}`,
+    email: null,
+    phone: null,
+    address: null,
+  });
+  const [orderId] = await updateStock(keeper, {
+    operation: "order",
+    supplierId,
+    lines: [{ id: productId, quantity: 5 }],
+  });
+  await updateStock(keeper, { operation: "closeOrder", orderId });
+  expect(
+    (await db.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } }))
+      .status,
+  ).toBe("CANCELLED");
+});
+
+test("an inventory books only the differences against the ledger", async () => {
+  const expected = await total(cellar);
+  const ids = await updateStock(keeper, {
+    operation: "inventory",
+    warehouseId: cellar,
+    lines: [{ id: productId, quantity: expected - 3 }],
+  });
+  expect(ids).toHaveLength(2);
+  expect(await total(cellar)).toBe(expected - 3);
+  const items = await db.inventoryItem.findMany({
+    where: { inventoryId: ids[0] },
+  });
+  expect(items).toMatchObject([
+    { expectedQuantity: expected, countedQuantity: expected - 3 },
+  ]);
+  const unchanged = await updateStock(keeper, {
+    operation: "inventory",
+    warehouseId: cellar,
+    lines: [{ id: productId, quantity: expected - 3 }],
+  });
+  expect(unchanged).toHaveLength(1);
+});

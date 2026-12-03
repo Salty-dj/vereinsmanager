@@ -1,4 +1,4 @@
-import type { MovementType } from "@prisma/client";
+import type { MovementType, OrderStatus } from "@prisma/client";
 import { z } from "zod";
 
 export class StockError extends Error {}
@@ -58,6 +58,43 @@ const euro = z.string().transform((value, ctx) => {
   return cents;
 });
 
+/** Mengen in Tabellenformularen: leere Felder und 0 bedeuten „nichts“. */
+const positiveLines = (message: string) =>
+  z
+    .array(
+      z.object({
+        id,
+        quantity: count(0, "Menge: bitte ganze Zahlen ab 0 eintragen."),
+      }),
+    )
+    .max(1000)
+    .transform((lines) => lines.filter((line) => line.quantity > 0))
+    .refine((lines) => lines.length > 0, message);
+
+/**
+ * Formulardaten in ein Objekt wandeln. Felder „line:<id>“ werden zur Liste
+ * `lines` (bestellte, gelieferte oder gezählte Mengen); leere Felder fallen weg.
+ */
+export function formToInput(data: Iterable<[string, unknown]>) {
+  const fields: Record<string, unknown> = {};
+  const lines: { id: string; quantity: string }[] = [];
+  for (const [key, value] of data) {
+    if (typeof value !== "string") continue;
+    if (key.startsWith("line:")) {
+      if (value.trim()) lines.push({ id: key.slice(5), quantity: value });
+    } else fields[key] = value;
+  }
+  return { ...fields, lines };
+}
+
+export const orderStatusLabels: Record<OrderStatus, string> = {
+  DRAFT: "Entwurf",
+  ORDERED: "Bestellt",
+  PARTIAL: "Teilweise geliefert",
+  RECEIVED: "Abgeschlossen",
+  CANCELLED: "Storniert",
+};
+
 export const movementKinds = {
   receipt: "Zugang (Ware kommt rein)",
   issue: "Entnahme (Ware geht raus)",
@@ -112,6 +149,35 @@ export const stockInput = z.discriminatedUnion("operation", [
     reason: z.string().trim().max(200),
   }),
   z.object({ operation: z.literal("reverse"), movementId: id }),
+  z.object({
+    operation: z.literal("order"),
+    supplierId: id,
+    lines: positiveLines(
+      "Bitte bei mindestens einem Artikel eine Menge eintragen.",
+    ),
+  }),
+  z.object({
+    operation: z.literal("receive"),
+    orderId: id,
+    warehouseId: id,
+    lines: positiveLines(
+      "Bitte bei mindestens einer Position die gelieferte Menge eintragen.",
+    ),
+  }),
+  z.object({ operation: z.literal("closeOrder"), orderId: id }),
+  z.object({
+    operation: z.literal("inventory"),
+    warehouseId: id,
+    lines: z
+      .array(
+        z.object({
+          id,
+          quantity: count(0, "Gezählt: bitte ganze Zahlen ab 0 eintragen."),
+        }),
+      )
+      .min(1, "Bitte mindestens einen Artikel zählen.")
+      .max(1000),
+  }),
 ]);
 export type StockInput = z.infer<typeof stockInput>;
 

@@ -1,6 +1,8 @@
 import { movementKinds, movementLabels } from "@/lib/stock-input";
 import type { StockOverview } from "@/lib/stock";
 import { StockForm } from "@/components/stock-form";
+import { StockTabs } from "@/components/stock-tabs";
+import Link from "next/link";
 
 type Product = StockOverview["products"][number];
 type Option = { id: string; name: string };
@@ -279,6 +281,7 @@ export function StockView({ data }: { data: StockOverview }) {
           </p>
         </div>
       </header>
+      <StockTabs current="/lager" />
 
       <div className="tally stock-tally">
         <div className="tally-cell">
@@ -351,8 +354,16 @@ export function StockView({ data }: { data: StockOverview }) {
                       <strong>{p.name}</strong>
                       <small className="muted">
                         {p.category.name} · {p.unit}
-                        {p.low && (
-                          <span className="badge is-open">Nachkaufen</span>
+                        {p.low && !p.ordered && (
+                          <Link
+                            className="badge is-open"
+                            href="/lager/bestellungen#neu"
+                          >
+                            Nachkaufen
+                          </Link>
+                        )}
+                        {p.ordered > 0 && (
+                          <span className="badge">{p.ordered} bestellt</span>
                         )}
                       </small>
                     </td>

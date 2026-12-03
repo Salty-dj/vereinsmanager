@@ -31,7 +31,7 @@ Kein generisches Vereinstool von der Stange, sondern das eigene Werkzeug der Abt
 - Next.js 16, React 19, Tailwind 4, lokal gepflegte UI-Komponenten nach shadcn/ui-Muster, lucide-react-Icons. PostgreSQL/Prisma, Deploy auf Render (Branch `feat/render-supabase`).
 - Sechs kombinierbare Rollen; Navigation und Inhalte hängen von Rollen ab.
 - Module: Dashboard, Dienste, Hallenbewirtung, Mitglieder & Teams, Benutzer & Rollen, Mein Konto, Anmeldung.
-- Lager Teil 1 (Artikel, Lagerorte, Buchungen) ist gebaut. Geplant (noch nicht gebaut): Bestellungen und Inventur, Checklisten, Veranstaltungen, Theke und Finanzen (siehe `docs/ROADMAP.md`).
+- Lager und Einkauf (Artikel, Lagerorte, Buchungen, Bestellungen, Wareneingang, Inventur) ist gebaut. Geplant (noch nicht gebaut): Checklisten, Veranstaltungen, Theke und Finanzen (siehe `docs/ROADMAP.md`).
 - Leerzustände zeigen echte Nullen, nie erfundene Vereinsdaten. Offline gibt es nur eine öffentliche Hinweisseite.
 - Sprache: Deutsch.
 

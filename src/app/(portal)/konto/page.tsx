@@ -89,7 +89,7 @@ export default async function Account() {
             ],
             [
               "Lager & Einkauf",
-              "Artikel, Lagerorte, Buchungen und Mindestbestand sind fertig. Bestellungen und Inventur folgen.",
+              "Artikel, Lagerorte, Buchungen, Mindestbestand, Bestellungen mit Wareneingang und Inventur.",
             ],
             [
               "Checklisten & Aufgaben",
@@ -109,18 +109,14 @@ export default async function Account() {
             ],
           ].map(([name, description], i) => (
             <li key={name}>
-              <span className={"phase-number " + (i < 2 ? "ready" : "")}>
+              <span className={"phase-number " + (i < 3 ? "ready" : "")}>
                 {i + 1}
               </span>
               <div>
                 <h3>
                   {name}
-                  <span
-                    className={
-                      "badge " + (i < 2 ? "green" : i === 2 ? "is-open" : "")
-                    }
-                  >
-                    {i < 2 ? "Umgesetzt" : i === 2 ? "Teilweise" : "Geplant"}
+                  <span className={"badge " + (i < 3 ? "green" : "")}>
+                    {i < 3 ? "Umgesetzt" : "Geplant"}
                   </span>
                 </h3>
                 <p>{description}</p>

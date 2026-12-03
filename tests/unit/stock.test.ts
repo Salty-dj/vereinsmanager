@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  formToInput,
   parseEuro,
   StockError,
   stockErrorMessage,
@@ -67,4 +68,33 @@ test("database errors become plain German messages", () => {
     ),
   ).toMatch(/nicht genug Bestand/);
   expect(stockErrorMessage(new Error("boom"))).toMatch(/nicht gespeichert/);
+});
+
+test("table forms become line lists; empty and zero quantities are dropped", () => {
+  const form = new FormData();
+  form.set("operation", "order");
+  form.set("supplierId", "s1");
+  form.set("line:p1", "12");
+  form.set("line:p2", "");
+  form.set("line:p3", "0");
+  const input = stockInput.parse(formToInput(form));
+  expect(input).toEqual({
+    operation: "order",
+    supplierId: "s1",
+    lines: [{ id: "p1", quantity: 12 }],
+  });
+  form.set("line:p1", "0");
+  expect(stockInput.safeParse(formToInput(form)).success).toBe(false);
+});
+
+test("an inventory keeps a counted zero", () => {
+  const input = stockInput.parse(
+    formToInput([
+      ["operation", "inventory"],
+      ["warehouseId", "w"],
+      ["line:p1", "0"],
+      ["line:p2", ""],
+    ]),
+  );
+  expect(input).toMatchObject({ lines: [{ id: "p1", quantity: 0 }] });
 });
