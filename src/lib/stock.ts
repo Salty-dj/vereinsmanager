@@ -187,7 +187,7 @@ async function record(tx: Tx, input: StockInput): Promise<string[]> {
   }
 }
 
-export function updateStock(actor: Actor, input: StockInput) {
+export async function updateStock(actor: Actor, input: StockInput) {
   if (!can(actor.roles, "stock"))
     throw new StockError("Für diese Aktion fehlt die Berechtigung.");
   return db.$transaction(
