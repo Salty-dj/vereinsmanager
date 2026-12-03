@@ -16,6 +16,8 @@ Implementiert: Mitglieder, Mannschaften und Mehrfachzuordnungen, Verantwortliche
 
 Artikel-/Lieferantenverwaltung, Lagerorte, unveränderbare Bestandsbewegungen, Mindestbestände, Reservierungen, Inventur und Teillieferungen. Bestände aus dem Ledger statt frei editierbarer Zahl. Transaktionale Bestell-/Wareneingangsabläufe und Nebenläufigkeitstests.
 
+Teil 1 implementiert (Seite `/lager`, Rolle Lagerverantwortlicher oder Vereinsadministration): Artikel, Kategorien, Lagerorte, Lieferanten, Zugang/Entnahme/Korrektur, Umbuchung, Storno als Gegenbuchung, Mindestbestand und Lagerwert. Wer gebucht hat, steht im Audit-Log. Offen: Bestellungen mit (Teil-)Wareneingang, Inventur, Reservierungen.
+
 ## Phase 4 – Checklisten, Aufgaben und Schäden
 
 Vorlagen, historisierte Ausführungen mit Titel-/Pflichtfeld-Snapshots, Aufgabenzuordnung, Kommentare und gesicherte Anhänge. Vor Dateiuploads MIME-/Größen-/Dateisignaturprüfung, privater Speicher und autorisierter Abruf implementieren. Uploads sind in Phase 1 bewusst nicht öffentlich erreichbar.

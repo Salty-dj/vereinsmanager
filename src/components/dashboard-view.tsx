@@ -399,6 +399,9 @@ export function DashboardView({
                   {p.name}: {p.quantity} {p.unit} · Mindestbestand {p.minimumStock}
                 </p>
               ))}
+              <Link className="return-link" href="/lager">
+                Zum Lager →
+              </Link>
             </div>
           )}
           {data.teamHours.length > 0 && (

@@ -8,14 +8,17 @@ import {
   ShieldCheck,
   Users,
   Utensils,
+  Warehouse,
 } from "lucide-react";
 export function Navigation({
   admin,
   members,
+  stock,
   ready,
 }: {
   admin: boolean;
   members: boolean;
+  stock: boolean;
   ready: boolean;
 }) {
   const path = usePathname();
@@ -26,6 +29,9 @@ export function Navigation({
       : []),
     ...(ready
       ? [{ href: "/hallenbewirtung", label: "Hallenbewirtung", icon: Utensils }]
+      : []),
+    ...(stock
+      ? [{ href: "/lager", label: "Lager & Einkauf", icon: Warehouse }]
       : []),
     ...(members
       ? [{ href: "/mitglieder", label: "Mitglieder & Teams", icon: Users }]

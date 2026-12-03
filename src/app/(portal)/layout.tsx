@@ -18,6 +18,7 @@ export default async function PortalLayout({
       role={roleLabels[user.roles[0]] ?? "Ohne Rolle"}
       admin={can(user.roles, "accounts") && !user.mustChangePassword}
       members={!!(access?.club || access?.managed.length)}
+      stock={can(user.roles, "stock") && !user.mustChangePassword}
       ready={!user.mustChangePassword}
       logoutAction={logout}
     >

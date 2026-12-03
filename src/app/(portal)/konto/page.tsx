@@ -89,7 +89,7 @@ export default async function Account() {
             ],
             [
               "Lager & Einkauf",
-              "Artikel, Lagerbewegungen, Inventur und Bestellungen.",
+              "Artikel, Lagerorte, Buchungen und Mindestbestand sind fertig. Bestellungen und Inventur folgen.",
             ],
             [
               "Checklisten & Aufgaben",
@@ -115,8 +115,12 @@ export default async function Account() {
               <div>
                 <h3>
                   {name}
-                  <span className={"badge " + (i < 2 ? "green" : "")}>
-                    {i < 2 ? "Umgesetzt" : "Geplant"}
+                  <span
+                    className={
+                      "badge " + (i < 2 ? "green" : i === 2 ? "is-open" : "")
+                    }
+                  >
+                    {i < 2 ? "Umgesetzt" : i === 2 ? "Teilweise" : "Geplant"}
                   </span>
                 </h3>
                 <p>{description}</p>
