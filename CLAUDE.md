@@ -6,7 +6,7 @@ Vereinsmanager der Handballabteilung (Mitglieder, Dienste, Hallenbewirtung). Nex
 
 - **Live-Branch: `feat/render-supabase`.** Jeder Push dorthin wird nach erfolgreichen GitHub-Checks automatisch von Render bereitgestellt.
 - `main` enthält nur die alte Aufgaben-App „Klar“ (GitHub Pages). **Nichts nach `main` pushen oder mergen.**
-- GitHub-Repo heißt `Salty-dj/Meine-erste-pwa.` (mit Punkt am Ende).
+- GitHub-Repo: `Salty-dj/vereinsmanager` (früher `Meine-erste-pwa.`; GitHub leitet alte Links weiter).
 - Der Nutzer arbeitet auch per Handy/Cloud am selben Repo. **Vor jeder Arbeit `git pull` auf dem Live-Branch.**
 
 ## Ablauf bei Änderungen
