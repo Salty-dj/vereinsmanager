@@ -5,6 +5,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   Settings,
+  ShieldCheck,
   Users,
   Utensils,
 } from "lucide-react";
@@ -19,7 +20,7 @@ export function Navigation({
 }) {
   const path = usePathname();
   const items = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/", label: "Übersicht", icon: LayoutDashboard },
     ...(ready
       ? [{ href: "/dienste", label: "Dienste", icon: CalendarDays }]
       : []),
@@ -30,24 +31,27 @@ export function Navigation({
       ? [{ href: "/mitglieder", label: "Mitglieder & Teams", icon: Users }]
       : []),
     ...(admin
-      ? [{ href: "/benutzer", label: "Benutzer & Rollen", icon: Users }]
+      ? [{ href: "/benutzer", label: "Benutzer & Rollen", icon: ShieldCheck }]
       : []),
     { href: "/konto", label: "Mein Konto", icon: Settings },
   ];
   return (
     <nav aria-label="Hauptnavigation" className="main-nav">
-      {items.map(({ href, label, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          className={path === href ? "current" : ""}
-          aria-current={path === href ? "page" : undefined}
-        >
-          <Icon size={19} />
-          <span>{label}</span>
-          {path === href && <i />}
-        </Link>
-      ))}
+      {items.map(({ href, label, icon: Icon }) => {
+        const current =
+          href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
+        return (
+          <Link
+            key={href}
+            href={href}
+            className={current ? "current" : ""}
+            aria-current={current ? "page" : undefined}
+          >
+            <Icon size={20} aria-hidden="true" />
+            <span>{label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

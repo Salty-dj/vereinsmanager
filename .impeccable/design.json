@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T12:00:00Z",
+  "title": "Design System: TSV Vereinsmanager",
+  "extensions": {
+    "colorMeta": {
+      "navy": { "role": "primary", "displayName": "Vereinsmarine", "canonical": "#24384f", "tonalRamp": ["#0e1621", "#1a2a3d", "#24384f", "#2f4864", "#4a6383", "#8597ab", "#c3cdd9", "#e3e9f0"] },
+      "navy-deep": { "role": "primary", "displayName": "Marine Tief", "canonical": "#1a2a3d" },
+      "navy-hover": { "role": "primary", "displayName": "Marine Hover", "canonical": "#2f4864" },
+      "open-bg": { "role": "secondary", "displayName": "Signalgelb Fläche", "canonical": "#fff4d6", "tonalRamp": ["#3d2800", "#7a4f00", "#a47200", "#c98f00", "#e6b23a", "#ffe9a8", "#ffedb8", "#fff4d6"] },
+      "open-line": { "role": "secondary", "displayName": "Signalgelb Linie", "canonical": "#c98f00" },
+      "open": { "role": "secondary", "displayName": "Offen-Text", "canonical": "#7a4f00" },
+      "ok": { "role": "tertiary", "displayName": "Bestätigt", "canonical": "#1f6b45" },
+      "ok-bg": { "role": "tertiary", "displayName": "Bestätigt Fläche", "canonical": "#e8f4ed" },
+      "error": { "role": "tertiary", "displayName": "Fehlerrot", "canonical": "#a12f25" },
+      "error-bg": { "role": "tertiary", "displayName": "Fehler Fläche", "canonical": "#fdecea" },
+      "paper": { "role": "neutral", "displayName": "Papier", "canonical": "#ffffff" },
+      "ground": { "role": "neutral", "displayName": "Tisch", "canonical": "#eef2f6" },
+      "band": { "role": "neutral", "displayName": "Band", "canonical": "#e3e9f0" },
+      "ink": { "role": "neutral", "displayName": "Tinte", "canonical": "#14202e", "tonalRamp": ["#14202e", "#33445a", "#50617a", "#66768a", "#8597ab", "#c3cdd9", "#dde3ea", "#eef2f6"] },
+      "ink-2": { "role": "neutral", "displayName": "Tinte 2", "canonical": "#33445a" },
+      "ink-3": { "role": "neutral", "displayName": "Tinte 3 (Labels)", "canonical": "#50617a" },
+      "line": { "role": "neutral", "displayName": "Linie", "canonical": "#c3cdd9" },
+      "line-soft": { "role": "neutral", "displayName": "Linie weich", "canonical": "#dde3ea" },
+      "field-stroke": { "role": "neutral", "displayName": "Feldrand", "canonical": "#8597ab" },
+      "rail-text": { "role": "neutral", "displayName": "Leistentext", "canonical": "#d6dfe9" },
+      "focus": { "role": "neutral", "displayName": "Fokusblau", "canonical": "#3d7bd1" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Seitentitel im Seitenkopf, Versalien; Login bis 64px." },
+      "headline": { "displayName": "Headline", "purpose": "Abschnitts- und Bogenköpfe, Versalien (18–22px)." },
+      "title": { "displayName": "Title", "purpose": "Zwischentitel in Kästen." },
+      "body": { "displayName": "Body", "purpose": "Fließtext 17px, Notizen 16px, tabellarische Ziffern." },
+      "label": { "displayName": "Label", "purpose": "Versal-Beschriftung über jedem Wert, Tabellenköpfe, dt, legend." },
+      "numeral": { "displayName": "Kennzahl", "purpose": "Zahlenbogen (52px), Admin-Kennzahlen (40px), Datumsblock (64px)." }
+    },
+    "shadows": [
+      { "name": "field-focus-halo", "value": "0 0 0 3px #c6d6ea", "purpose": "Einziger Schatten: Fokushalo um Eingabefelder." },
+      { "name": "focus-ring", "value": "outline: 3px solid #3d7bd1; outline-offset: 3px", "purpose": "Globaler :focus-visible-Ring." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Standardkurve für alle Zustandswechsel." },
+      { "name": "duration-state", "value": "160ms", "purpose": "Hover-, Farb- und Transform-Übergänge." },
+      { "name": "button-press", "value": "hover translateY(-1px); active scale(0.98)", "purpose": "Taktile Knopfrückmeldung." },
+      { "name": "reduced-motion", "value": "animation/transition none", "purpose": "Bei prefers-reduced-motion entfallen alle Bewegungen." }
+    ],
+    "breakpoints": [
+      { "name": "compact-desktop", "value": "1200px" },
+      { "name": "single-column", "value": "960px" },
+      { "name": "mobile", "value": "760px" }
+    ],
+    "teamColors": {
+      "palette": ["#1f6b45", "#a4471f", "#0f6e7a", "#8a6400", "#9c2f45", "#5b6b1e", "#2f6fa8", "#6e4a2a"],
+      "none": "#6b7a8c",
+      "purpose": "Feste Kennfarbe pro Mannschaft per Namens-Hash, nur als 12px-Quadrat im Mannschaftsschlüssel."
+    },
+    "pending": {
+      "clubLogo": "Offizielles Vereinswappen folgt als Datei (public/tsv-logo.png bzw. .svg). Die Text-Wortmarke ist ein Platzhalter und wird ersetzt."
+    }
+  },
+  "components": [
+    {
+      "name": "Primärknopf",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Hauptaktion, z. B. im Kasten „Dein nächster Dienst“.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Zu meinen Diensten</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:10px 20px; border:2px solid #24384f; border-radius:3px; font-family:Barlow, 'Segoe UI', sans-serif; font-size:17px; font-weight:600; line-height:1.2; cursor:pointer; transition:background-color 160ms cubic-bezier(0.16,1,0.3,1), transform 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn:hover { transform:translateY(-1px); } .ds-btn:active { transform:scale(0.98); } .ds-btn:focus-visible { outline:3px solid #3d7bd1; outline-offset:3px; } .ds-btn-primary { background:#24384f; color:#fff; } .ds-btn-primary:hover { background:#2f4864; border-color:#2f4864; }"
+    },
+    {
+      "name": "Outline-Knopf",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Sekundäre Aktion.",
+      "html": "<button class=\"ds-btn-outline\">Abbrechen</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; min-height:48px; padding:10px 20px; border:2px solid #24384f; border-radius:3px; background:#fff; color:#24384f; font-family:Barlow, 'Segoe UI', sans-serif; font-size:17px; font-weight:600; cursor:pointer; transition:background-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-outline:hover { background:#e3e9f0; } .ds-btn-outline:focus-visible { outline:3px solid #3d7bd1; outline-offset:3px; }"
+    },
+    {
+      "name": "Eingabefeld",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Beschriftetes Feld, 48px hoch.",
+      "html": "<label class=\"ds-label\">E-Mail<input class=\"ds-input\" placeholder=\"name@beispiel.de\"></label>",
+      "css": ".ds-label { display:flex; flex-direction:column; gap:6px; font-family:Barlow, sans-serif; font-size:16px; font-weight:600; color:#33445a; } .ds-input { min-height:48px; padding:10px 12px; border:1px solid #8597ab; border-radius:3px; background:#fff; color:#14202e; font:inherit; font-weight:400; outline:none; transition:border-color 160ms, box-shadow 160ms; } .ds-input::placeholder { color:#66768a; } .ds-input:focus { border-color:#24384f; box-shadow:0 0 0 3px #c6d6ea; }"
+    },
+    {
+      "name": "Seitenleisten-Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-current",
+      "description": "Marine-Leiste, Zeilen mit Icon und Klartext, aktive Zeile Papierweiß.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-current\" href=\"#\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\"/></svg>Übersicht</a><a href=\"#\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg>Dienste</a></nav>",
+      "css": ".ds-nav { display:grid; width:240px; background:#24384f; padding:12px; border-top:1px solid rgb(255 255 255 / 0.18); } .ds-nav a { display:flex; gap:12px; align-items:center; min-height:52px; padding:12px 14px; color:#d6dfe9; font-family:Barlow, sans-serif; font-size:17px; font-weight:500; text-decoration:none; border-bottom:1px solid rgb(255 255 255 / 0.18); transition:background-color 160ms, color 160ms; } .ds-nav a:hover { background:#2f4864; color:#fff; } .ds-nav a.ds-current { background:#fff; color:#24384f; font-weight:700; } .ds-nav a:focus-visible { outline:3px solid #3d7bd1; outline-offset:3px; }"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Status in Versalien; Offen-Variante gelb für „Neu“ und „Wichtig“.",
+      "html": "<span class=\"ds-badge\">Geplant</span> <span class=\"ds-badge ds-badge-open\">Neu</span>",
+      "css": ".ds-badge { display:inline-flex; align-items:center; font-family:'Barlow Condensed', Barlow, sans-serif; font-size:15px; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; line-height:1.2; padding:4px 10px; border:1px solid #24384f; border-radius:3px; color:#24384f; background:#fff; } .ds-badge-open { color:#7a4f00; border-color:#c98f00; background:#fff4d6; }"
+    },
+    {
+      "name": "Bogen",
+      "kind": "card",
+      "refersTo": "sheet-head",
+      "description": "Formularblock mit Band-Kopf, Zeilenliste und Fuß.",
+      "html": "<section class=\"ds-sheet\"><h2 class=\"ds-sheet-head\">Meine Dienste</h2><ul class=\"ds-rows\"><li><span class=\"ds-date\">Sa 14.12.</span><span><strong>Kasse</strong><small>Sporthalle · 14:00–16:00</small></span></li><li class=\"ds-new\"><span class=\"ds-date\">So 15.12.</span><span><strong>Kuchentheke</strong><small>geändert</small></span></li></ul></section>",
+      "css": ".ds-sheet { background:#fff; border:1px solid #24384f; font-family:Barlow, sans-serif; color:#14202e; font-variant-numeric:tabular-nums; } .ds-sheet-head { margin:0; font-family:'Barlow Condensed', Barlow, sans-serif; font-weight:700; font-size:18px; letter-spacing:0.02em; text-transform:uppercase; padding:12px 20px; background:#e3e9f0; border-bottom:2px solid #24384f; } .ds-rows { list-style:none; margin:0; padding:0; } .ds-rows li { display:grid; grid-template-columns:96px 1fr; gap:14px; padding:14px 20px; border-bottom:1px solid #dde3ea; } .ds-rows li:last-child { border-bottom:0; } .ds-rows li.ds-new { background:#fff4d6; } .ds-date { font-family:'Barlow Condensed', sans-serif; font-weight:600; font-size:17px; color:#24384f; } .ds-rows strong { display:block; font-weight:600; } .ds-rows small { display:block; font-size:16px; color:#50617a; }"
+    },
+    {
+      "name": "Eintragskästen",
+      "kind": "custom",
+      "refersTo": "slot-open",
+      "description": "Signatur: ein Kasten pro Platz; eigener Platz Marine, belegt Papier, frei gestrichelt gelb.",
+      "html": "<ul class=\"ds-slots\"><li class=\"ds-mine\">Du</li><li>A. Keller</li><li class=\"ds-open\"><a href=\"#\">frei · eintragen</a></li></ul>",
+      "css": ".ds-slots { display:flex; flex-wrap:wrap; gap:6px; list-style:none; margin:0; padding:0; font-family:Barlow, sans-serif; } .ds-slots li { min-width:140px; min-height:44px; display:flex; align-items:center; padding:6px 12px; border:1.5px solid #24384f; border-radius:3px; font-size:16px; font-weight:600; background:#fff; color:#33445a; } .ds-slots li.ds-mine { background:#24384f; color:#fff; } .ds-slots li.ds-open { border-style:dashed; border-color:#c98f00; background:#fff4d6; color:#7a4f00; } .ds-slots li.ds-open a { flex:1; align-self:stretch; display:flex; align-items:center; margin:-6px -12px; padding:6px 12px; color:inherit; text-decoration:underline; text-underline-offset:4px; transition:background-color 160ms; } .ds-slots li.ds-open a:hover { background:#ffe9a8; } .ds-slots a:focus-visible { outline:3px solid #3d7bd1; outline-offset:3px; }"
+    },
+    {
+      "name": "Zahlenbogen",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "2×2-Kennzahlen mit Label; offene Plätze gelb.",
+      "html": "<div class=\"ds-tally\"><div><span class=\"ds-l\">Meine Dienste</span><strong>3</strong></div><div class=\"ds-open\"><span class=\"ds-l\">Offene Plätze</span><strong>7</strong></div></div>",
+      "css": ".ds-tally { display:grid; grid-template-columns:1fr 1fr; background:#fff; border:1px solid #24384f; font-variant-numeric:tabular-nums; } .ds-tally > div { display:flex; flex-direction:column; padding:16px 18px; border-right:1px solid #c3cdd9; } .ds-tally > div:last-child { border-right:0; } .ds-l { font-family:'Barlow Condensed', sans-serif; font-weight:600; font-size:14px; letter-spacing:0.06em; text-transform:uppercase; color:#50617a; } .ds-tally strong { font-family:'Barlow Condensed', sans-serif; font-size:52px; line-height:1.05; font-weight:700; color:#24384f; } .ds-tally .ds-open { background:#fff4d6; outline:2px solid #c98f00; outline-offset:-2px; } .ds-tally .ds-open strong, .ds-tally .ds-open .ds-l { color:#7a4f00; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Der Spielberichtsbogen",
+    "overview": "Der Vereinsmanager sieht aus wie der Bogen, den jede Handballabteilung kennt: weißes Papier, marineblaue Linien, kleine Versal-Beschriftungen über jedem Feld, Zahlen in Kästen. Jede Information steht in einem beschrifteten Kasten, jeder Dienst zeigt seine Plätze als einzelne Eintragskästen. Das ist Werkzeug, kein Prospekt: dicht genug für Planende am PC, groß und eindeutig genug für ältere Helfer am Handy.\n\nTiefe entsteht nur durch Linien und Flächen (Marineblau, Band-Grau, Papierweiß), nie durch Schatten oder Verläufe. Ecken sind nahezu eckig. Eine einzige Signalfarbe, Gelb, markiert, wo noch etwas fehlt oder neu ist; alles andere bleibt Blau-Weiß, die verbindlichen Vereinsfarben.\n\nDas offizielle Vereinswappen steht noch aus. Bis die Datei vorliegt, ist die Text-Wortmarke (Vereinsname in Barlow Condensed in einem weißen 2px-Rahmen) ein Platzhalter. Sie wird ersetzt, nicht weiterentwickelt; ein nachgezeichnetes oder erfundenes Wappen ist ausgeschlossen.",
+    "keyCharacteristics": [
+      "Beschriftete Formularkästen mit 1–2px Linien in Marineblau statt Karten mit Schatten",
+      "Versal-Labels in Barlow Condensed über jedem Wert, Fließtext Barlow ab 16px",
+      "Tabellarische Ziffern überall; große Kennzahlen in Barlow Condensed",
+      "Gelb ausschließlich für offene Plätze und neue/geänderte Einträge",
+      "Marineblaue Seitenleiste als Rahmen, aktive Zeile in Papierweiß",
+      "Tippflächen mindestens 44px, Knöpfe und Felder 48px"
+    ],
+    "rules": [
+      { "name": "The Gelb-heißt-offen Rule", "body": "Gelb ist reserviert für offene Plätze und neue oder geänderte Einträge. Es wird nie als Dekor, Akzent oder Markenfarbe verwendet. Wer Gelb sieht, soll wissen: Hier fehlt jemand oder hier ist etwas neu.", "section": "colors" },
+      { "name": "The Blau-Weiß Rule", "body": "Die Vereinsfarben sind verbindlich. Keine weitere Akzentfarbe; Grün und Rot nur für Erfolg und Fehler, Mannschaftsfarben nur im Mannschaftsschlüssel.", "section": "colors" },
+      { "name": "The Beschriftet-statt-erklärt Rule", "body": "Jeder Wert bekommt ein kurzes Versal-Label darüber, wie ein Feld auf dem Bogen. Kein Wert steht nackt, kein Label steht ohne Wert.", "section": "typography" },
+      { "name": "The Keine-Mini-Schrift Rule", "body": "Kleinste Schrift ist 14px (Labels, mobile Wortmarken-Unterzeile 12px als einzige Ausnahme). Fließ- und Metatext nie unter 16px.", "section": "typography" },
+      { "name": "The Linie-statt-Schatten Rule", "body": "Ein Kasten hebt sich durch seine Marine-Linie ab, nie durch einen Schatten. Wichtigkeit wird durch dickere Linie (2px) oder Marine-Fläche ausgedrückt.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do jeden Inhalt in einen Kasten mit Marine-Außenkante und Versal-Label setzen.",
+      "Do offene Plätze immer als gestrichelte gelbe Eintragskästen zeigen, belegte mit Namen.",
+      "Do Gelb nur für offene Plätze und neue/geänderte Einträge verwenden.",
+      "Do Tippflächen ab 44px und Knöpfe/Felder ab 48px halten.",
+      "Do Mannschaften immer mit ihrer festen Kennfarbe aus dem Namens-Hash markieren.",
+      "Do die Text-Wortmarke durch die offizielle Logodatei ersetzen, sobald sie vorliegt."
+    ],
+    "donts": [
+      "Don't Schatten, Verläufe oder Radien über 4px verwenden.",
+      "Don't Gelb als Dekor, Hervorhebung oder Markenfarbe einsetzen.",
+      "Don't ein Vereinswappen nachzeichnen oder erfinden; die Wortmarke bleibt Platzhalter.",
+      "Don't Fließ- oder Metatext unter 16px setzen oder Text heller als ink-3 auf Papier.",
+      "Don't Icons ohne Klartext-Label als einzige Beschriftung verwenden.",
+      "Don't Versal-Überzeilen (Kicker) über Seitentiteln einführen; Labels stehen nur über Werten."
+    ]
+  }
+}

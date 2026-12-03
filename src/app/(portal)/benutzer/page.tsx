@@ -22,8 +22,7 @@ export default async function UsersPage() {
     <>
       <div className="page-intro">
         <div>
-          <span className="section-kicker">SUPERADMINISTRATION</span>
-          <h1>Ein Team. Klare Zugänge.</h1>
+          <h1>Benutzer & Rollen</h1>
           <p>
             Persönliche Benutzerkonten und serverseitig geprüfte Berechtigungen.
           </p>

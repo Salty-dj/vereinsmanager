@@ -1,10 +1,8 @@
-import Link from "next/link";
-import { ChevronRight, Heart, LogOut, ShieldCheck } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dutyAccess } from "@/lib/duties";
 import { roleLabels, can } from "@/lib/roles";
-import { Navigation } from "@/components/navigation";
+import { PortalShell } from "@/components/portal-shell";
 import { logout } from "./konto/actions";
 export const dynamic = "force-dynamic";
 export default async function PortalLayout({
@@ -15,70 +13,15 @@ export default async function PortalLayout({
   const user = await requireUser();
   const access = user.mustChangePassword ? null : await dutyAccess(db, user);
   return (
-    <div className="portal">
-      <aside className="sidebar">
-        <Link
-          className="brand"
-          href="/"
-          aria-label="TSV Vereinsmanager Startseite"
-        >
-          <span className="crest">
-            TSV<small>DENKENDORF</small>
-          </span>
-          <span>
-            Vereinsmanager<small>HANDBALL · DENKENDORF</small>
-          </span>
-        </Link>
-        <div className="sidebar-caption">DEIN VEREINSRAUM</div>
-        <Navigation
-          admin={can(user.roles, "accounts") && !user.mustChangePassword}
-          members={!!(access?.club || access?.managed.length)}
-          ready={!user.mustChangePassword}
-        />
-        <div className="sidebar-bottom">
-          <ShieldCheck size={17} />
-          <span>
-            Geschützter Vereinsbereich
-            <small>Zugang nur mit Benutzerkonto</small>
-          </span>
-        </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <span>
-            TSV Denkendorf <ChevronRight size={14} />
-            <strong>Handball</strong>
-          </span>
-          <div className="topbar-user">
-            <span className="user-names">
-              {user.name}
-              <small>{roleLabels[user.roles[0]] ?? "Ohne Rolle"}</small>
-            </span>
-            <span className="avatar">
-              {user.name
-                .split(" ")
-                .map((w) => w[0])
-                .slice(0, 2)
-                .join("")
-                .toLocaleUpperCase("de")}
-            </span>
-            <form action={logout}>
-              <button aria-label="Abmelden" className="logout">
-                <LogOut size={18} />
-              </button>
-            </form>
-          </div>
-        </header>
-        <main id="main" className="main-content">
-          {children}
-        </main>
-        <footer className="site-footer">
-          <span>
-            <Heart size={13} /> Gemeinsam für unseren Verein.
-          </span>
-          <span>TSV Vereinsmanager · Handball</span>
-        </footer>
-      </div>
-    </div>
+    <PortalShell
+      name={user.name}
+      role={roleLabels[user.roles[0]] ?? "Ohne Rolle"}
+      admin={can(user.roles, "accounts") && !user.mustChangePassword}
+      members={!!(access?.club || access?.managed.length)}
+      ready={!user.mustChangePassword}
+      logoutAction={logout}
+    >
+      {children}
+    </PortalShell>
   );
 }

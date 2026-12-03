@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { dutyAccess, dutyScope } from "./duties";
+import { dutyAccess, dutyScope, managesShift } from "./duties";
 import { can } from "./roles";
 import type { sessionUser } from "./auth-service";
 type User = NonNullable<Awaited<ReturnType<typeof sessionUser>>>;
@@ -22,6 +22,7 @@ export async function getDashboard(user: User) {
     stockRows,
     financeTotal,
     teamHours,
+    weekRows,
   ] = await Promise.all([
     db.event.findMany({
       where: { endsAt: { gte: now } },
@@ -112,7 +113,55 @@ export async function getDashboard(user: User) {
           },
         })
       : Promise.resolve([]),
+    db.dutyShift.findMany({
+      where: {
+        status: "PLANNED",
+        endsAt: { gte: now },
+        startsAt: { lt: new Date(+now + 7 * 24 * 60 * 60 * 1000) },
+        ...dutyScope(access),
+      },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      take: 12,
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        teamId: true,
+        requiredHelpers: true,
+        type: { select: { name: true } },
+        team: { select: { name: true } },
+        assignments: {
+          select: {
+            id: true,
+            memberId: true,
+            member: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+    }),
   ]);
+  // Namen anderer Helfer nur für die Dienstplanung, sonst nur "Belegt".
+  const weekShifts = weekRows.map((shift) => {
+    const manager = managesShift(access, shift.teamId);
+    return {
+      id: shift.id,
+      startsAt: shift.startsAt,
+      endsAt: shift.endsAt,
+      typeName: shift.type.name,
+      teamName: shift.team?.name ?? null,
+      taken: shift.assignments.map((a) => ({
+        id: a.id,
+        mine: a.memberId === access.memberId,
+        label:
+          a.memberId === access.memberId
+            ? "Du"
+            : manager
+              ? `${a.member.firstName} ${a.member.lastName}`
+              : "Belegt",
+      })),
+      open: Math.max(0, shift.requiredHelpers - shift.assignments.length),
+    };
+  });
   const products = stockRows.map((p) => ({
     ...p,
     quantity: p.movements.reduce((sum, m) => sum + m.quantity, 0),
@@ -123,6 +172,7 @@ export async function getDashboard(user: User) {
     0,
   );
   return {
+    weekShifts,
     events,
     assignments,
     openTasks,

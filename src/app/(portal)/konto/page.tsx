@@ -11,8 +11,7 @@ export default async function Account() {
     <>
       <div className="page-intro">
         <div>
-          <span className="section-kicker">PERSÖNLICHER BEREICH</span>
-          <h1>Dein Konto. Dein Zugang.</h1>
+          <h1>Mein Konto</h1>
           <p>
             Verwalte dein Passwort und behalte deine Berechtigungen im Blick.
           </p>
@@ -64,7 +63,7 @@ export default async function Account() {
           <PasswordForm />
           {!user.mustChangePassword && (
             <Link className="return-link" href="/">
-              Zum Dashboard →
+              Zur Übersicht →
             </Link>
           )}
         </section>

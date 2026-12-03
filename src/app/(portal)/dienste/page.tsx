@@ -264,6 +264,27 @@ function ShiftCard({
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {shift.status === "PLANNED" && shift.requiredHelpers > 0 && (
+          <ul className="slots" aria-label="Plätze">
+            {shift.assignments.map((assignment) => {
+              const own = assignment.memberId === access.memberId;
+              return (
+                <li key={assignment.id} className={own ? "is-mine" : "is-taken"}>
+                  {own
+                    ? "Du"
+                    : manager
+                      ? `${assignment.member.firstName} ${assignment.member.lastName}`
+                      : "Belegt"}
+                </li>
+              );
+            })}
+            {Array.from({ length: open }, (_, index) => (
+              <li key={`frei-${index}`} className="is-open">
+                Frei
+              </li>
+            ))}
+          </ul>
+        )}
         {mine && upcoming && +shift.startsAt - +now < 48 * 60 * 60 * 1000 && (
           <p role="status">
             Erinnerung: Dein Dienst beginnt innerhalb der nächsten 48 Stunden.
