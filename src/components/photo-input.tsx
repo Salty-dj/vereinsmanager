@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const MAX_SIDE = 1600;
 const MAX_FILES = 3;
@@ -37,10 +37,20 @@ export function PhotoInput({
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  // Nach dem Speichern setzt React das Formular zurück: Hinweis mitleeren.
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form) return;
+    const clear = () => setNote("");
+    form.addEventListener("reset", clear);
+    return () => form.removeEventListener("reset", clear);
+  }, []);
   return (
     <label className="photo-input">
       {label}
       <input
+        ref={ref}
         type="file"
         name="photos"
         accept="image/*"
