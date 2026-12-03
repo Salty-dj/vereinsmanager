@@ -207,18 +207,15 @@ h3 {
 .club-mark {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 14px 16px;
-  border: 2px solid rgb(255 255 255 / 0.9);
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 14px 0;
   color: #fff;
 }
-.club-mark-name {
-  font-family: var(--font-cond);
-  font-weight: 700;
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.club-mark-logo {
+  display: block;
+  width: 168px;
+  height: auto;
 }
 .club-mark-unit {
   font-family: var(--font-cond);
@@ -1162,6 +1159,10 @@ details[open] > summary {
 }
 .login-story .club-mark {
   align-self: flex-start;
+  padding: 0;
+}
+.login-story .club-mark-logo {
+  width: clamp(160px, 18vw, 240px);
 }
 .login-story-text {
   margin-top: auto;
@@ -1437,15 +1438,16 @@ details[open] > summary {
     overflow: visible;
   }
   .club-mark {
-    padding: 8px 10px;
+    padding: 0;
+    gap: 6px;
     align-self: center;
     justify-self: start;
   }
-  .club-mark-name {
-    font-size: 20px;
+  .club-mark-logo {
+    width: 96px;
   }
   .club-mark-unit {
-    font-size: 12px;
+    display: none;
   }
   .sidebar-user {
     grid-column: 2;

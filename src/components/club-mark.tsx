@@ -1,15 +1,23 @@
+import Image from "next/image";
 import Link from "next/link";
-// Platzhalter-Wortmarke, bis das offizielle Vereinslogo als Datei vorliegt
-// (public/tsv-logo.png bzw. .svg). Bewusst kein nachgezeichnetes Logo.
+// Offizielles Vereinslogo (weiß, transparenter Hintergrund), erzeugt aus
+// der Original-Datei des Vereins. Liegt auf dem Vereinsblau der Seitenleiste.
 export function ClubMark({ href }: { href?: string }) {
   const mark = (
     <>
-      <span className="club-mark-name">TSV Denkendorf</span>
-      <span className="club-mark-unit">Handball · Vereinsmanager</span>
+      <Image
+        className="club-mark-logo"
+        src="/tsv-logo.png"
+        alt="TSV Denkendorf Handball"
+        width={600}
+        height={355}
+        priority
+      />
+      <span className="club-mark-unit">Vereinsmanager</span>
     </>
   );
   return href ? (
-    <Link className="club-mark" href={href} aria-label="TSV Vereinsmanager Startseite">
+    <Link className="club-mark" href={href} aria-label="TSV Denkendorf Handball, Vereinsmanager Startseite">
       {mark}
     </Link>
   ) : (
