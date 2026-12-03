@@ -1674,11 +1674,10 @@ a.badge {
 .task-list li {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--navy);
   border-radius: var(--radius);
 }
 .task-list li.is-urgent {
-  border-left-color: var(--error);
+  border-color: var(--error);
 }
 .task-link {
   display: grid;
