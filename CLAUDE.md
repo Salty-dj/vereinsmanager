@@ -20,6 +20,10 @@ Vereinsmanager der Handballabteilung (Mitglieder, Dienste, Hallenbewirtung). Nex
 - Neue Migrationen liegen unter `prisma/migrations/`. Der Render-Start bricht ab, solange eine Migration aussteht.
 - **Migrationen auf der Live-Datenbank nur nach ausdrücklicher Freigabe des Nutzers** ausführen (`npm run db:migrate`), vorher Sicherung. Ablauf: `docs/RENDER.md`, Abschnitt „Migrationen und erster Administrator“.
 - Nie `migrate reset`, `docker compose down -v` oder Löschen fremder Tabellen.
+- Supabase-Projekt: `vereinsmanager` (Ref `iqcttuuwoliwfqrsojgx`, Region eu-west-1). Render-Dienst: `vereinsmanager` (`srv-dbsddslg1s2s73esdho0`, https://vereinsmanager.onrender.com).
+- Supabase- und Render-Connector **nur zum Nachsehen** (SELECT, Status, Logs). **Nie `apply_migration` oder DDL über den Supabase-Connector**: Prisma kennt solche Änderungen nicht, der Render-Start bricht dann ab. Datenänderungen über den Connector nur nach ausdrücklicher Freigabe.
+- Nach einer Migration prüfen: `select migration_name from _prisma_migrations` muss alle Ordner unter `prisma/migrations/` enthalten.
+- RLS ohne Policies auf allen Tabellen ist gewollt (siehe `docs/RENDER.md`), kein Fehler.
 - Zugangsdaten (Supabase-URL mit Passwort) stehen nur in der lokalen `.env` bzw. im Render-Dashboard. Nie committen, nie im Chat ausgeben oder erfragen.
 
 ## Tests
