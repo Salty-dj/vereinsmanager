@@ -1,14 +1,18 @@
 import Link from "next/link";
-import type { executionDetail } from "@/lib/work";
+import type { executionWithPhotos } from "@/lib/work";
 import { Button } from "@/components/ui/button";
+import { PhotoInput } from "@/components/photo-input";
+import { PhotoStrip } from "@/components/photo-strip";
 import { stampFormat } from "@/components/task-parts";
 import { WorkForm } from "@/components/work-form";
 
+const MAX_PHOTOS = 3;
+
 export function ChecklistRunView({
   run,
-}: {
-  run: NonNullable<Awaited<ReturnType<typeof executionDetail>>>;
-}) {
+  photos,
+  examples,
+}: NonNullable<Awaited<ReturnType<typeof executionWithPhotos>>>) {
   const finished = !!run.completedAt;
   const checked = run.results.filter((r) => r.checkedAt).length;
 
@@ -50,6 +54,11 @@ export function ChecklistRunView({
                     {r.required && " · Pflicht"}
                   </small>
                   {r.comment && <p className="task-text">{r.comment}</p>}
+                  <PhotoStrip
+                    photos={photos[r.id] ?? []}
+                    label={`Foto zu ${r.titleSnapshot}:`}
+                    small
+                  />
                 </span>
               </li>
             ))}
@@ -68,34 +77,67 @@ export function ChecklistRunView({
           <input type="hidden" name="executionId" value={run.id} />
           <section className="sheet">
             <ul className="check-run">
-              {run.results.map((r) => (
-                <li key={r.id}>
-                  <input type="hidden" name={`item:${r.id}`} value="" />
-                  <label className="check-item">
-                    <input
-                      type="checkbox"
-                      name={`done:${r.id}`}
-                      defaultChecked={!!r.checkedAt}
-                    />
-                    <span>
-                      {r.titleSnapshot}
-                      {r.required && (
-                        <span className="badge is-open">Pflicht</span>
+              {run.results.map((r) => {
+                const taken = photos[r.id] ?? [];
+                const free = MAX_PHOTOS - taken.length;
+                return (
+                  <li key={r.id}>
+                    <input type="hidden" name={`item:${r.id}`} value="" />
+                    <label className="check-item">
+                      <input
+                        type="checkbox"
+                        name={`done:${r.id}`}
+                        defaultChecked={!!r.checkedAt}
+                      />
+                      <span>
+                        {r.titleSnapshot}
+                        {r.required && (
+                          <span className="badge is-open">Pflicht</span>
+                        )}
+                      </span>
+                    </label>
+                    {examples[r.id] && (
+                      <div className="check-example">
+                        <small className="muted">So soll es aussehen:</small>
+                        <PhotoStrip
+                          photos={examples[r.id]}
+                          label={`Beispielfoto zu ${r.titleSnapshot}:`}
+                          small
+                        />
+                      </div>
+                    )}
+                    <details
+                      className="check-note"
+                      open={!!r.comment || taken.length > 0}
+                    >
+                      <summary>Bemerkung oder Foto</summary>
+                      <input
+                        name={`note:${r.id}`}
+                        maxLength={500}
+                        defaultValue={r.comment}
+                        aria-label={`Bemerkung zu ${r.titleSnapshot}`}
+                        placeholder="z. B. Glühbirne im Flur kaputt"
+                      />
+                      <PhotoStrip
+                        photos={taken}
+                        label={`Foto zu ${r.titleSnapshot}:`}
+                        small
+                      />
+                      {free > 0 && (
+                        <PhotoInput
+                          name={`photo:${r.id}`}
+                          max={free}
+                          label={
+                            taken.length
+                              ? `Weiteres Foto (noch ${free})`
+                              : "Foto (freiwillig, bis zu 3)"
+                          }
+                        />
                       )}
-                    </span>
-                  </label>
-                  <details className="check-note" open={!!r.comment}>
-                    <summary>Bemerkung</summary>
-                    <input
-                      name={`note:${r.id}`}
-                      maxLength={500}
-                      defaultValue={r.comment}
-                      aria-label={`Bemerkung zu ${r.titleSnapshot}`}
-                      placeholder="z. B. Glühbirne im Flur kaputt"
-                    />
-                  </details>
-                </li>
-              ))}
+                    </details>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </WorkForm>

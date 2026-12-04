@@ -1,6 +1,10 @@
 import sharp from "sharp";
 import { expect, test } from "vitest";
-import { imageKind, preparePhotos } from "../../src/lib/photos";
+import {
+  imageKind,
+  keyedPhotoFiles,
+  preparePhotos,
+} from "../../src/lib/photos";
 import {
   checklistLinesText,
   endOfGermanDay,
@@ -99,4 +103,23 @@ test("checklist can be started without a shift", () => {
       ]),
     ),
   ).toEqual({ operation: "start", templateId: "tpl", shiftId: null });
+});
+
+test("photos per checklist item are grouped and limited", () => {
+  const data = new FormData();
+  const file = (name: string) =>
+    new File([new Uint8Array([1, 2, 3])], name, { type: "image/jpeg" });
+  data.append("photo:a", file("1.jpg"));
+  data.append("photo:a", file("2.jpg"));
+  data.append("photo:b", file("3.jpg"));
+  data.append("photo:c", new File([], ""));
+  data.append("note:a", "text");
+  const groups = keyedPhotoFiles(data, "photo:");
+  expect([...groups].map(([k, v]) => [k, v.length])).toEqual([
+    ["a", 2],
+    ["b", 1],
+  ]);
+  data.append("photo:a", file("4.jpg"));
+  data.append("photo:a", file("5.jpg"));
+  expect(() => keyedPhotoFiles(data, "photo:")).toThrow(/je Punkt/);
 });

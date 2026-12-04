@@ -130,6 +130,8 @@ export const workInput = z.discriminatedUnion("operation", [
       .max(60),
   }),
   z.object({ operation: z.literal("discard"), executionId: id }),
+  z.object({ operation: z.literal("itemPhotos"), itemId: id }),
+  z.object({ operation: z.literal("removePhoto"), attachmentId: id }),
 ]);
 export type WorkInput = z.infer<typeof workInput>;
 

@@ -3,6 +3,11 @@ import type { checklistOverview } from "@/lib/work";
 import { checklistLinesText } from "@/lib/work-input";
 import { stampFormat } from "@/components/task-parts";
 import { WorkForm } from "@/components/work-form";
+import { PhotoInput } from "@/components/photo-input";
+import { PhotoStrip } from "@/components/photo-strip";
+
+const MAX_PHOTOS = 3;
+type PhotoRef = { id: string; name: string };
 
 function TemplateForm({
   template,
@@ -53,12 +58,86 @@ function TemplateForm({
           Archiviert (wird nicht mehr angeboten)
         </label>
       )}
-      {template && (
+      {template ? (
         <p className="muted">
           Bereits abgehakte Checklisten bleiben so, wie sie damals waren.
         </p>
+      ) : (
+        <p className="muted">
+          Beispielfotos (z. B. „So soll der Kühlschrank aussehen“) kannst du
+          nach dem Anlegen zu jedem Punkt hinzufügen.
+        </p>
       )}
     </WorkForm>
+  );
+}
+
+/** Beispielfotos je Punkt: zeigen, wie es aussehen soll. Freiwillig. */
+function TemplatePhotos({
+  items,
+  photos,
+}: {
+  items: { id: string; title: string }[];
+  photos: Record<string, PhotoRef[]>;
+}) {
+  return (
+    <div className="stack template-photos">
+      <h3>Beispielfotos zu den Punkten</h3>
+      <p className="muted">
+        Freiwillig, bis zu {MAX_PHOTOS} je Punkt. Wer die Checkliste abhakt,
+        sieht sie beim Punkt. Änderst du den Text eines Punkts, bleiben seine
+        Fotos erhalten; löschst du den Punkt, sind sie weg.
+      </p>
+      <ul className="template-photo-list">
+        {items.map((item) => {
+          const list = photos[item.id] ?? [];
+          const free = MAX_PHOTOS - list.length;
+          return (
+            <li key={item.id}>
+              <strong>{item.title}</strong>
+              {list.length > 0 && (
+                <div className="photo-grid is-small">
+                  {list.map((photo) => (
+                    <figure key={photo.id}>
+                      <PhotoStrip
+                        photos={[photo]}
+                        label={`Beispielfoto zu ${item.title}:`}
+                        small
+                      />
+                      <WorkForm
+                        operation="removePhoto"
+                        label="Entfernen"
+                        compact
+                        confirm="Dieses Beispielfoto entfernen?"
+                      >
+                        <input
+                          type="hidden"
+                          name="attachmentId"
+                          value={photo.id}
+                        />
+                      </WorkForm>
+                    </figure>
+                  ))}
+                </div>
+              )}
+              {free > 0 && (
+                <WorkForm operation="itemPhotos" label="Fotos speichern">
+                  <input type="hidden" name="itemId" value={item.id} />
+                  <PhotoInput
+                    max={free}
+                    label={
+                      list.length
+                        ? `Weiteres Foto (noch ${free})`
+                        : "Foto hinzufügen"
+                    }
+                  />
+                </WorkForm>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -193,6 +272,7 @@ export function ChecklistsView({
                   {t.archived && <span className="badge">Archiviert</span>}
                 </summary>
                 <TemplateForm template={t} />
+                <TemplatePhotos items={t.items} photos={data.itemPhotos} />
               </details>
             ))}
           </section>

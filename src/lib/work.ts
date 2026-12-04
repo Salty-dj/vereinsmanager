@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, RoleCode } from "@prisma/client";
 import { db } from "./db";
 import { can } from "./roles";
-import type { Photo } from "./photos";
+import { MAX_PHOTOS, type Photo } from "./photos";
 import { endOfGermanDay, WorkError, type WorkInput } from "./work-input";
 export { taskStatusLabels, workErrorMessage } from "./work-input";
 
@@ -40,11 +40,15 @@ async function activeUser(tx: Tx, userId: string) {
   return user;
 }
 
+/** Wozu ein Foto gehört: Aufgabe, Vorlagen-Punkt (Beispiel) oder abgehakter Punkt. */
+type PhotoEntity = "Task" | "ChecklistItem" | "ChecklistResult";
+
 async function savePhotos(
   tx: Tx,
   actor: Actor,
   taskId: string,
   photos: Photo[],
+  entityType: PhotoEntity = "Task",
 ) {
   for (const photo of photos)
     await tx.attachment.create({
@@ -54,10 +58,38 @@ async function savePhotos(
         name: photo.name,
         mimeType: "image/jpeg",
         sizeBytes: photo.bytes.byteLength,
-        entityType: "Task",
+        entityType,
         entityId: taskId,
         content: { create: { bytes: Buffer.from(photo.bytes) } },
       },
+    });
+}
+
+/** Höchstens ${MAX_PHOTOS} Fotos je Checklisten-Punkt. */
+async function checkPhotoLimit(
+  tx: Tx,
+  entityType: PhotoEntity,
+  entityId: string,
+  adding: number,
+) {
+  if (!adding) return;
+  const existing = await tx.attachment.count({
+    where: { entityType, entityId },
+  });
+  if (existing + adding > MAX_PHOTOS)
+    throw new WorkError(
+      `Zu einem Punkt passen höchstens ${MAX_PHOTOS} Fotos (schon da: ${existing}).`,
+    );
+}
+
+async function deletePhotos(
+  tx: Tx,
+  entityType: PhotoEntity,
+  entityIds: string[],
+) {
+  if (entityIds.length)
+    await tx.attachment.deleteMany({
+      where: { entityType, entityId: { in: entityIds } },
     });
 }
 
@@ -137,12 +169,37 @@ async function record(
     case "start":
       return startChecklist(tx, actor, input);
     case "check":
-      return checkChecklist(tx, actor, input);
+      return checkChecklist(tx, actor, input, photos);
     case "discard": {
       const run = await ownRun(tx, actor, input.executionId);
+      await deletePhotos(
+        tx,
+        "ChecklistResult",
+        run.results.map((r) => r.id),
+      );
       await tx.checklistResult.deleteMany({ where: { executionId: run.id } });
       await tx.checklistExecution.delete({ where: { id: run.id } });
       return { entity: "ChecklistExecution", id: run.id };
+    }
+    case "itemPhotos": {
+      requireClub(actor);
+      const item = await tx.checklistItem.findUnique({
+        where: { id: input.itemId },
+      });
+      if (!item) throw new WorkError("Diesen Punkt gibt es nicht mehr.");
+      if (!photos.length) throw new WorkError("Bitte ein Foto wählen.");
+      await checkPhotoLimit(tx, "ChecklistItem", item.id, photos.length);
+      await savePhotos(tx, actor, item.id, photos, "ChecklistItem");
+      return { entity: "ChecklistItem", id: item.id };
+    }
+    case "removePhoto": {
+      requireClub(actor);
+      const photo = await tx.attachment.findFirst({
+        where: { id: input.attachmentId, entityType: "ChecklistItem" },
+      });
+      if (!photo) throw new WorkError("Das Foto wurde nicht gefunden.");
+      await tx.attachment.delete({ where: { id: photo.id } });
+      return { entity: "Attachment", id: photo.id };
     }
   }
 }
@@ -227,22 +284,93 @@ async function saveTemplate(
         data: { title: input.title, archived: input.archived },
       })
     : await tx.checklistTemplate.create({ data: { title: input.title } });
-  // Ausführungen speichern eigene Kopien der Punkte; die Vorlage darf neu entstehen.
-  await tx.checklistItem.deleteMany({ where: { templateId: template.id } });
-  await tx.checklistItem.createMany({
-    data: input.items.map((item, position) => ({
-      templateId: template.id,
-      title: item.title,
-      required: item.required,
-      position,
-    })),
-  });
+  await syncItems(tx, template.id, input.items);
   if (input.archived)
     await tx.dutyType.updateMany({
       where: { checklistTemplateId: template.id },
       data: { checklistTemplateId: null },
     });
   return { entity: "ChecklistTemplate", id: template.id };
+}
+
+/** Gemeinsames Wort ab 4 Buchstaben, z. B. „Licht aus“ und „Licht überall aus“. */
+function sharesWord(a: string, b: string) {
+  const words = (text: string) =>
+    new Set(
+      text
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((w) => w.length >= 4),
+    );
+  const first = words(a);
+  return [...words(b)].some((w) => first.has(w));
+}
+
+/**
+ * Punkte der Vorlage abgleichen, damit Punkte samt Beispielfotos erhalten
+ * bleiben: zuerst gleicher Text, dann gleiche Stelle (Text umformuliert),
+ * dann ein gemeinsames Wort (verschoben und umformuliert).
+ * Gelöschte Punkte verlieren ihre Fotos. Ausführungen haben eigene Kopien.
+ */
+async function syncItems(
+  tx: Tx,
+  templateId: string,
+  lines: { title: string; required: boolean }[],
+) {
+  const old = await tx.checklistItem.findMany({
+    where: { templateId },
+    orderBy: { position: "asc" },
+  });
+  const match: (string | null)[] = lines.map(() => null);
+  const used = new Set<string>();
+  lines.forEach((line, i) => {
+    const same = old.find((o) => !used.has(o.id) && o.title === line.title);
+    if (same) {
+      match[i] = same.id;
+      used.add(same.id);
+    }
+  });
+  lines.forEach((_, i) => {
+    const there = old[i];
+    if (!match[i] && there && !used.has(there.id)) {
+      match[i] = there.id;
+      used.add(there.id);
+    }
+  });
+  // Verschoben und umformuliert: übrige Punkte mit einem gemeinsamen Wort.
+  lines.forEach((line, i) => {
+    if (match[i]) return;
+    const like = old.find(
+      (o) => !used.has(o.id) && sharesWord(o.title, line.title),
+    );
+    if (like) {
+      match[i] = like.id;
+      used.add(like.id);
+    }
+  });
+  const gone = old.filter((o) => !used.has(o.id)).map((o) => o.id);
+  await deletePhotos(tx, "ChecklistItem", gone);
+  await tx.checklistItem.deleteMany({ where: { id: { in: gone } } });
+  // Stellen sind je Vorlage eindeutig: erst beiseite, dann an die neue Stelle.
+  const kept = match.flatMap((id, position) => (id ? [{ id, position }] : []));
+  for (const [i, { id }] of kept.entries())
+    await tx.checklistItem.update({
+      where: { id },
+      data: { position: -1 - i },
+    });
+  for (const { id, position } of kept)
+    await tx.checklistItem.update({
+      where: { id },
+      data: {
+        position,
+        title: lines[position].title,
+        required: lines[position].required,
+      },
+    });
+  const added = lines.flatMap((line, position) =>
+    match[position] ? [] : [{ templateId, position, ...line }],
+  );
+  if (added.length) await tx.checklistItem.createMany({ data: added });
 }
 
 async function startChecklist(
@@ -317,8 +445,20 @@ async function checkChecklist(
   tx: Tx,
   actor: Actor,
   input: Op<"check">,
+  photos: Photo[],
 ): Promise<Result> {
   const run = await ownRun(tx, actor, input.executionId);
+  const ids = new Set(run.results.map((r) => r.id));
+  const byResult = new Map<string, Photo[]>();
+  for (const photo of photos) {
+    if (!photo.target || !ids.has(photo.target))
+      throw new WorkError("Ein Foto gehört zu keinem Punkt dieser Checkliste.");
+    byResult.set(photo.target, [...(byResult.get(photo.target) ?? []), photo]);
+  }
+  for (const [resultId, list] of byResult) {
+    await checkPhotoLimit(tx, "ChecklistResult", resultId, list.length);
+    await savePhotos(tx, actor, resultId, list, "ChecklistResult");
+  }
   const sent = new Map(input.results.map((r) => [r.id, r]));
   const now = new Date();
   for (const result of run.results) {
@@ -459,18 +599,62 @@ export async function taskDetail(actor: Actor, taskId: string) {
   };
 }
 
-/** Foto nur für Personen, die die zugehörige Aufgabe sehen dürfen. */
+/**
+ * Foto nur für Personen, die das Zugehörige sehen dürfen: die Aufgabe, die
+ * Checkliste (abgehakter Punkt) oder die Vorlage (Beispielfoto).
+ */
 export async function attachmentFor(actor: Actor, attachmentId: string) {
   const attachment = await db.attachment.findUnique({
     where: { id: attachmentId },
     include: { content: true },
   });
-  if (!attachment?.content || attachment.entityType !== "Task") return null;
-  const task = await db.task.findFirst({
-    where: { id: attachment.entityId, ...visibleTasks(actor) },
-    select: { id: true },
+  if (!attachment?.content) return null;
+  switch (attachment.entityType) {
+    case "Task": {
+      const task = await db.task.findFirst({
+        where: { id: attachment.entityId, ...visibleTasks(actor) },
+        select: { id: true },
+      });
+      return task ? attachment : null;
+    }
+    case "ChecklistItem": {
+      const item = await db.checklistItem.findFirst({
+        where: {
+          id: attachment.entityId,
+          ...(isClub(actor) ? {} : { template: { archived: false } }),
+        },
+        select: { id: true },
+      });
+      return item ? attachment : null;
+    }
+    case "ChecklistResult": {
+      const result = await db.checklistResult.findUnique({
+        where: { id: attachment.entityId },
+        select: { executionId: true },
+      });
+      return result && (await executionDetail(actor, result.executionId))
+        ? attachment
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
+type PhotoRef = { id: string; name: string };
+
+/** Fotos zu vielen Punkten auf einmal, gruppiert nach Punkt. */
+async function photosOf(entityType: PhotoEntity, entityIds: string[]) {
+  const byEntity: Record<string, PhotoRef[]> = {};
+  if (!entityIds.length) return byEntity;
+  const rows = await db.attachment.findMany({
+    where: { entityType, entityId: { in: entityIds } },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, entityId: true },
   });
-  return task ? attachment : null;
+  for (const { entityId, ...photo } of rows)
+    (byEntity[entityId] ??= []).push(photo);
+  return byEntity;
 }
 
 export async function checklistOverview(actor: Actor) {
@@ -512,14 +696,28 @@ export async function checklistOverview(actor: Actor) {
       ? db.dutyType.findMany({ orderBy: { name: "asc" } })
       : Promise.resolve([]),
   ]);
-  return { club, templates, running, finished, dutyTypes };
+  const itemPhotos = club
+    ? await photosOf(
+        "ChecklistItem",
+        templates.flatMap((t) => t.items.map((i) => i.id)),
+      )
+    : {};
+  return { club, templates, running, finished, dutyTypes, itemPhotos };
 }
 
 export async function executionDetail(actor: Actor, executionId: string) {
   const run = await db.checklistExecution.findUnique({
     where: { id: executionId },
     include: {
-      template: { select: { title: true } },
+      template: {
+        select: {
+          title: true,
+          items: {
+            orderBy: { position: "asc" },
+            select: { id: true, title: true },
+          },
+        },
+      },
       user: { select: { id: true, name: true } },
       shift: {
         select: {
@@ -538,4 +736,31 @@ export async function executionDetail(actor: Actor, executionId: string) {
   );
   if (!isClub(actor) && run.userId !== actor.id && !onShift) return null;
   return run;
+}
+
+/**
+ * Checkliste mit Fotos: was beim Abhaken fotografiert wurde und, solange sie
+ * offen ist, die Beispielfotos der Vorlage (über den Text des Punkts).
+ */
+export async function executionWithPhotos(actor: Actor, executionId: string) {
+  const run = await executionDetail(actor, executionId);
+  if (!run) return null;
+  const photos = await photosOf(
+    "ChecklistResult",
+    run.results.map((r) => r.id),
+  );
+  const examples: Record<string, PhotoRef[]> = {};
+  if (!run.completedAt) {
+    const items = run.template.items;
+    const itemPhotos = await photosOf(
+      "ChecklistItem",
+      items.map((i) => i.id),
+    );
+    for (const result of run.results) {
+      const item = items.find((i) => i.title === result.titleSnapshot);
+      if (item && itemPhotos[item.id])
+        examples[result.id] = itemPhotos[item.id];
+    }
+  }
+  return { run, photos, examples };
 }

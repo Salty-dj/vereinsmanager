@@ -32,8 +32,14 @@ async function shrink(file: File): Promise<File> {
 
 export function PhotoInput({
   label = "Fotos (freiwillig, bis zu 3)",
+  name = "photos",
+  max = MAX_FILES,
 }: {
   label?: string;
+  /** Feldname, z. B. „photo:<id>“ für Fotos zu einem Checklisten-Punkt. */
+  name?: string;
+  /** Wie viele Fotos noch dazu passen. */
+  max?: number;
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,15 +58,19 @@ export function PhotoInput({
       <input
         ref={ref}
         type="file"
-        name="photos"
+        name={name}
         accept="image/*"
         multiple
         onChange={async (event) => {
           const input = event.currentTarget;
           const files = Array.from(input.files ?? []);
-          if (files.length > MAX_FILES) {
+          if (files.length > max) {
             input.value = "";
-            setNote(`Bitte höchstens ${MAX_FILES} Fotos wählen.`);
+            setNote(
+              max === 1
+                ? "Hier passt nur noch 1 Foto."
+                : `Bitte höchstens ${max} Fotos wählen.`,
+            );
             return;
           }
           if (!files.length) return setNote("");

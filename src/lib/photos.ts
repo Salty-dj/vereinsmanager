@@ -1,6 +1,8 @@
 import { WorkError } from "./work-input";
 
 export const MAX_PHOTOS = 3;
+/** Höchstens so viele Fotos in einer Checkliste auf einmal (Größe der Anfrage). */
+export const MAX_PHOTOS_PER_SAVE = 12;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 /** Erkennt JPEG, PNG und WebP an den ersten Bytes, nicht am Dateinamen. */
@@ -14,7 +16,8 @@ export function imageKind(bytes: Uint8Array) {
   return null;
 }
 
-export type Photo = { name: string; bytes: Uint8Array };
+/** Ein geprüftes Foto. `target`: zu welchem Checklisten-Punkt es gehört. */
+export type Photo = { name: string; bytes: Uint8Array; target?: string };
 
 /** Hochgeladene Dateien aus einem Formular holen (leere Felder fallen weg). */
 export function photoFiles(data: FormData) {
@@ -24,6 +27,39 @@ export function photoFiles(data: FormData) {
   if (files.length > MAX_PHOTOS)
     throw new WorkError(`Bitte höchstens ${MAX_PHOTOS} Fotos auf einmal.`);
   return files;
+}
+
+/**
+ * Fotos je Punkt aus Feldern wie „photo:<id>“ holen, gruppiert nach <id>.
+ * Höchstens 3 je Punkt und 12 insgesamt.
+ */
+export function keyedPhotoFiles(data: FormData, prefix: string) {
+  const groups = new Map<string, File[]>();
+  let total = 0;
+  for (const [key, value] of data.entries()) {
+    if (!key.startsWith(prefix) || typeof value === "string" || !value.size)
+      continue;
+    const target = key.slice(prefix.length);
+    const files = [...(groups.get(target) ?? []), value];
+    if (files.length > MAX_PHOTOS)
+      throw new WorkError(`Bitte höchstens ${MAX_PHOTOS} Fotos je Punkt.`);
+    groups.set(target, files);
+    total += 1;
+  }
+  if (total > MAX_PHOTOS_PER_SAVE)
+    throw new WorkError(
+      `Bitte höchstens ${MAX_PHOTOS_PER_SAVE} Fotos auf einmal speichern.`,
+    );
+  return groups;
+}
+
+/** Fotos je Punkt prüfen und verkleinern; jedes Foto merkt sich seinen Punkt. */
+export async function prepareKeyedPhotos(groups: Map<string, File[]>) {
+  const photos: Photo[] = [];
+  for (const [target, files] of groups)
+    for (const photo of await preparePhotos(files))
+      photos.push({ ...photo, target });
+  return photos;
 }
 
 /**

@@ -2,7 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertOrigin, requireReadyUser } from "@/lib/auth";
-import { photoFiles, preparePhotos } from "@/lib/photos";
+import {
+  keyedPhotoFiles,
+  photoFiles,
+  prepareKeyedPhotos,
+  preparePhotos,
+  type Photo,
+} from "@/lib/photos";
 import { updateWork, workErrorMessage } from "@/lib/work";
 import { workFormToInput, workInput } from "@/lib/work-input";
 import { validationMessage, type ActionState } from "@/lib/validation";
@@ -13,7 +19,10 @@ const done: Record<string, string> = {
     "Danke! Der Schaden ist gemeldet. Die Vereinsverwaltung kümmert sich.",
   status: "Stand gespeichert.",
   comment: "Kommentar gespeichert.",
-  template: "Checkliste gespeichert.",
+  template:
+    "Checkliste gespeichert. Beispielfotos kannst du unter „Beispielfotos zu den Punkten“ hinzufügen.",
+  itemPhotos: "Beispielfotos gespeichert.",
+  removePhoto: "Foto entfernt.",
   dutyChecklist: "Zuordnung gespeichert.",
   check: "Zwischengespeichert.",
   discard: "Checkliste verworfen.",
@@ -30,9 +39,12 @@ export async function saveWork(
   if (!input.success) return { error: validationMessage(input.error) };
   let id: string;
   try {
-    const canUpload =
-      input.data.operation === "damage" || input.data.operation === "comment";
-    const photos = canUpload ? await preparePhotos(photoFiles(data)) : [];
+    const op = input.data.operation;
+    let photos: Photo[] = [];
+    if (op === "damage" || op === "comment" || op === "itemPhotos")
+      photos = await preparePhotos(photoFiles(data));
+    else if (op === "check")
+      photos = await prepareKeyedPhotos(keyedPhotoFiles(data, "photo:"));
     id = await updateWork(actor, input.data, photos);
   } catch (error) {
     return { error: workErrorMessage(error) };

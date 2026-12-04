@@ -5,6 +5,7 @@ import { db } from "../../src/lib/db";
 import { preparePhotos } from "../../src/lib/photos";
 import {
   attachmentFor,
+  executionWithPhotos,
   taskDetail,
   taskList,
   updateWork,
@@ -256,4 +257,131 @@ test("a duty checklist is started once per shift, only by its helpers", async ()
     (await db.checklistExecution.findUniqueOrThrow({ where: { id: first } }))
       .shiftId,
   ).toBe(shift.id);
+});
+
+test("example photos stay with their item; run photos follow the run", async () => {
+  const image = await sharp({
+    create: { width: 20, height: 20, channels: 3, background: "#0000aa" },
+  })
+    .png()
+    .toBuffer();
+  const photo = async (name: string) =>
+    preparePhotos([
+      new File([new Uint8Array(image)], name, { type: "image/png" }),
+    ]);
+  const lines = [
+    { title: "Licht aus", required: true },
+    { title: "Kühlschrank voll", required: false },
+    { title: "Müll raus", required: false },
+  ];
+  const templateId = await updateWork(admin, {
+    operation: "template",
+    id: null,
+    title: `DEMO Fotos ${key}`,
+    items: lines,
+    archived: false,
+  });
+  const items = () =>
+    db.checklistItem.findMany({
+      where: { templateId },
+      orderBy: { position: "asc" },
+    });
+  const [light, fridge, trash] = await items();
+
+  await expect(
+    updateWork(
+      helper,
+      { operation: "itemPhotos", itemId: fridge.id },
+      await photo("a.png"),
+    ),
+  ).rejects.toThrow(/Vereinsadministratoren/);
+  await updateWork(
+    admin,
+    { operation: "itemPhotos", itemId: fridge.id },
+    await photo("kühlschrank.png"),
+  );
+  await updateWork(
+    admin,
+    { operation: "itemPhotos", itemId: trash.id },
+    await photo("müll.png"),
+  );
+
+  // Umformuliert, umsortiert, ein Punkt gelöscht: Fotos bleiben beim Punkt.
+  await updateWork(admin, {
+    operation: "template",
+    id: templateId,
+    title: `DEMO Fotos ${key}`,
+    items: [
+      { title: "Kühlschrank voll", required: true },
+      { title: "Licht in allen Räumen aus", required: true },
+    ],
+    archived: false,
+  });
+  const after = await items();
+  expect(after.map((i) => [i.id, i.title, i.position])).toEqual([
+    [fridge.id, "Kühlschrank voll", 0],
+    [light.id, "Licht in allen Räumen aus", 1],
+  ]);
+  const examples = await db.attachment.findMany({
+    where: {
+      entityType: "ChecklistItem",
+      entityId: { in: [fridge.id, trash.id] },
+    },
+  });
+  expect(examples.map((a) => a.entityId)).toEqual([fridge.id]);
+  await expect(
+    updateWork(admin, { operation: "itemPhotos", itemId: fridge.id }, [
+      ...(await photo("b.png")),
+      ...(await photo("c.png")),
+      ...(await photo("d.png")),
+    ]),
+  ).rejects.toThrow(/höchstens 3/);
+
+  const runId = await updateWork(helper, {
+    operation: "start",
+    templateId,
+    shiftId: null,
+  });
+  const open = (await executionWithPhotos(helper, runId))!;
+  const fridgeResult = open.run.results.find(
+    (r) => r.titleSnapshot === "Kühlschrank voll",
+  )!;
+  expect(open.examples[fridgeResult.id]?.map((p) => p.id)).toEqual([
+    examples[0].id,
+  ]);
+  expect(await attachmentFor(other, examples[0].id)).not.toBeNull();
+
+  const shot = (await photo("leer.png")).map((p) => ({
+    ...p,
+    target: fridgeResult.id,
+  }));
+  await expect(
+    updateWork(
+      helper,
+      { operation: "check", executionId: runId, finish: false, results: [] },
+      shot.map((p) => ({ ...p, target: light.id })),
+    ),
+  ).rejects.toThrow(/keinem Punkt/);
+  await updateWork(
+    helper,
+    { operation: "check", executionId: runId, finish: false, results: [] },
+    shot,
+  );
+  const withPhoto = (await executionWithPhotos(helper, runId))!;
+  const [taken] = withPhoto.photos[fridgeResult.id];
+  expect(await attachmentFor(helper, taken.id)).not.toBeNull();
+  expect(await attachmentFor(admin, taken.id)).not.toBeNull();
+  expect(await attachmentFor(other, taken.id)).toBeNull();
+
+  await updateWork(admin, {
+    operation: "removePhoto",
+    attachmentId: examples[0].id,
+  });
+  expect(await db.attachment.count({ where: { id: examples[0].id } })).toBe(0);
+
+  await updateWork(helper, { operation: "discard", executionId: runId });
+  expect(await db.attachment.count({ where: { id: taken.id } })).toBe(0);
+  expect(
+    await db.attachmentContent.count({ where: { attachmentId: taken.id } }),
+  ).toBe(0);
 });
