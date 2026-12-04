@@ -97,7 +97,7 @@ export default async function Account() {
             ],
             [
               "Veranstaltungen",
-              "Spieltage, Personalbedarf und Materialplanung.",
+              "Spieltage und Feste mit Diensten, Aufgaben, Artikeln, Budget und Nachbereitung.",
             ],
             [
               "Theke & Finanzen",
@@ -109,14 +109,14 @@ export default async function Account() {
             ],
           ].map(([name, description], i) => (
             <li key={name}>
-              <span className={"phase-number " + (i < 4 ? "ready" : "")}>
+              <span className={"phase-number " + (i < 5 ? "ready" : "")}>
                 {i + 1}
               </span>
               <div>
                 <h3>
                   {name}
-                  <span className={"badge " + (i < 4 ? "green" : "")}>
-                    {i < 4 ? "Umgesetzt" : "Geplant"}
+                  <span className={"badge " + (i < 5 ? "green" : "")}>
+                    {i < 5 ? "Umgesetzt" : "Geplant"}
                   </span>
                 </h3>
                 <p>{description}</p>
