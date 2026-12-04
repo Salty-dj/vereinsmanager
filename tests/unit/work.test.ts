@@ -89,3 +89,14 @@ test("photos are shrunk, converted to JPEG and stripped of metadata", async () =
     preparePhotos([new File(["<svg/>"], "bild.jpg", { type: "image/jpeg" })]),
   ).rejects.toThrow(/JPG, PNG oder WebP/);
 });
+
+test("checklist can be started without a shift", () => {
+  expect(
+    workInput.parse(
+      workFormToInput([
+        ["operation", "start"],
+        ["templateId", "tpl"],
+      ]),
+    ),
+  ).toEqual({ operation: "start", templateId: "tpl", shiftId: null });
+});

@@ -16,7 +16,11 @@ export const taskStatusLabels: Record<TaskStatus, string> = {
 };
 
 const id = z.string().trim().min(1).max(100);
-const optionalId = id.or(z.literal("")).transform((value) => value || null);
+// Fehlt das Feld ganz (z. B. Checkliste ohne Dienst gestartet), gilt es als leer.
+const optionalId = id
+  .or(z.literal(""))
+  .optional()
+  .transform((value) => value || null);
 const checkbox = z.preprocess((value) => value === "on", z.boolean());
 const text = (max: number, message: string) =>
   z.string().trim().min(1, message).max(max, `Höchstens ${max} Zeichen.`);
