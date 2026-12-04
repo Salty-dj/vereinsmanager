@@ -108,6 +108,7 @@ test("only admins create tasks; the assignee is notified and sets the status", a
     assigneeId: helper.id,
     dueAt: "2026-12-24",
     highPriority: false,
+    eventId: null,
   };
   await expect(updateWork(helper, input)).rejects.toThrow(
     /Vereinsadministratoren/,

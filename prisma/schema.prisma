@@ -177,6 +177,9 @@ model Event {
   managerId    String?
   budgetCents  Int                  @default(0)
   followUp     String               @default("")
+  /// Nachbereitung abgeschlossen (Verbrauch gebucht, Reservierungen aufgelöst).
+  closedAt     DateTime?
+  createdAt    DateTime             @default(now())
   manager      Member?              @relation("EventManager", fields: [managerId], references: [id], onDelete: SetNull)
   shifts       DutyShift[]
   tasks        Task[]

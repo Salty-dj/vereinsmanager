@@ -111,12 +111,15 @@ function ShiftForm({
   teams,
   events,
   club,
+  eventId,
 }: {
   shift?: Shift;
   types: Option[];
   teams: Option[];
   events: Option[];
   club: boolean;
+  /** Vorauswahl, wenn man von einer Veranstaltung kommt. */
+  eventId?: string;
 }) {
   return (
     <DutyForm
@@ -142,7 +145,7 @@ function ShiftForm({
           name="eventId"
           label="Veranstaltung"
           options={events}
-          value={shift?.eventId ?? ""}
+          value={shift?.eventId ?? eventId ?? ""}
           empty="Ohne Veranstaltung"
         />
         <label>
@@ -418,13 +421,13 @@ function ShiftCard({
 export default async function DutiesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ansicht?: string }>;
+  searchParams: Promise<{ ansicht?: string; veranstaltung?: string }>;
 }) {
   const actor = await requireReadyUser();
   const access = await dutyAccess(db, actor);
   const manager = access.club || access.managed.length > 0;
   const now = new Date();
-  const selectedView = (await searchParams).ansicht;
+  const { ansicht: selectedView, veranstaltung } = await searchParams;
   const view =
     selectedView === "meine" || selectedView === "vergangen"
       ? selectedView
@@ -535,6 +538,11 @@ export default async function DutiesPage({
     teamIds: person.teams.map(({ teamId }) => teamId),
   }));
   const eventOptions = events.map(({ id, title }) => ({ id, name: title }));
+  const eventId =
+    typeof veranstaltung === "string" &&
+    eventOptions.some((e) => e.id === veranstaltung)
+      ? veranstaltung
+      : undefined;
   return (
     <div className="stack duty-module">
       <header className="page-intro">
@@ -612,13 +620,14 @@ export default async function DutiesPage({
             </details>
           )}
           {types.length ? (
-            <details>
+            <details id="neuer-dienst" open={!!eventId}>
               <summary>Dienst anlegen</summary>
               <ShiftForm
                 types={types}
                 teams={teams}
                 events={eventOptions}
                 club={access.club}
+                eventId={eventId}
               />
             </details>
           ) : (

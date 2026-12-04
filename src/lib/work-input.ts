@@ -67,6 +67,8 @@ export const workInput = z.discriminatedUnion("operation", [
     assigneeId: optionalId,
     dueAt: dueDate,
     highPriority: checkbox,
+    /** Nur beim Anlegen: zu welcher Veranstaltung die Aufgabe gehört. */
+    eventId: optionalId,
   }),
   z.object({
     operation: z.literal("damage"),

@@ -2324,3 +2324,62 @@ a.badge {
     display: inline;
   }
 }
+
+/* Veranstaltungen */
+.event-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.event-rows li,
+.event-need .rows li,
+.event-money-row {
+  padding-inline: 0;
+}
+.event-rows .row-date small {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.event-rows small .badge {
+  margin-left: 8px;
+}
+.event-rows small a {
+  margin-right: 10px;
+}
+.event-need .rows li,
+.rows li.event-money-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.event-qty-form {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.event-qty-form .form-buttons {
+  margin: 0;
+}
+.event-need h3 {
+  margin: 0;
+}
+.event-tally strong {
+  font-size: clamp(26px, 3.2vw, 40px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .event-tally {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .event-tally .tally-cell {
+    padding: 14px 12px;
+  }
+  .event-rows li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

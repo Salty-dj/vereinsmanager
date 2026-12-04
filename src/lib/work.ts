@@ -225,8 +225,13 @@ async function saveTask(
       await notifyAssignee(tx, actor, task);
     return { entity: "Task", id: task.id };
   }
+  if (
+    input.eventId &&
+    !(await tx.event.findUnique({ where: { id: input.eventId } }))
+  )
+    throw new WorkError("Die Veranstaltung wurde nicht gefunden.");
   const task = await tx.task.create({
-    data: { ...data, createdById: actor.id },
+    data: { ...data, createdById: actor.id, eventId: input.eventId },
   });
   await notifyAssignee(tx, actor, task);
   return { entity: "Task", id: task.id };

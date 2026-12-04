@@ -34,6 +34,14 @@ Implementiert (Migration `20261203160000_tasks_checklists`):
 
 Spieltage mit Personal-, Checklisten-, Artikel- und Budgetplanung, Reservierungen, Einkaufsbedarf und Nachbereitung.
 
+Implementiert (Migration `20261204120000_events`):
+
+- `/veranstaltungen`: Liste (Geplant, Nachbereitung, Abgeschlossen). Anlegen und Löschen durch die Vereinsadministration; die verantwortliche Person (Mitglied) darf bearbeiten. Löschen nur ohne Reservierungen, Buchungen und Nachbereitung; Dienste und Aufgaben bleiben erhalten.
+- Detailseite: Dienste der Veranstaltung mit Besetzung und Checklisten-Stand, Aufgaben (neue Aufgaben direkt zuordnen), Artikel-Reservierungen je Lagerort, Einkaufsbedarf (Bestand minus Reservierungen anderer offener Veranstaltungen), Budget mit Ausgaben/Einnahmen (`FinanceTransaction`, Kostenstelle „Veranstaltung“).
+- Rechte: Artikel planen und Verbrauch buchen = Verwaltung, Verantwortliche oder Lagerverantwortliche; Budget = Verwaltung, Verantwortliche oder Kassenverantwortliche; alle anderen sehen Termine, Dienste und ihre eigenen Aufgaben.
+- Nachbereitung: Verbrauch je Artikel wird als Entnahme (Referenz `VA-…`, nicht stornierbar, Korrektur im Lager) gebucht, Reservierungen werden aufgelöst, Notizen gespeichert. Wieder öffnen nur durch die Verwaltung; gebuchter Verbrauch bleibt.
+- Offen: Reservierungen im Lager und im Bestellvorschlag berücksichtigen.
+
 ## Phase 6 – Theke und Finanzen
 
 Touch-Verkauf, idempotente Abschlüsse, transaktionale Lagerabbuchung und Gegenbuchung bei Storno, Zahlarten, Schicht-/Tagesabschlüsse und interne Auswertungen. Rechtskonformen Kasseneinsatz separat prüfen; keine entsprechende Zusage durch diese Software.

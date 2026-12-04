@@ -326,7 +326,11 @@ export function DashboardView({
         <div className="dash-side">
           <Sheet
             title="Spieltage & Termine"
-            note="Die Veranstaltungsverwaltung folgt in Phase 5."
+            note={
+              <Link href="/veranstaltungen">
+                Alle Veranstaltungen <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            }
           >
             {data.events.length ? (
               <ul className="rows">
@@ -336,7 +340,9 @@ export function DashboardView({
                       {dateFormat.format(e.startsAt)}
                     </span>
                     <span>
-                      <strong>{e.title}</strong>
+                      <strong>
+                        <Link href={`/veranstaltungen/${e.id}`}>{e.title}</Link>
+                      </strong>
                       <small>
                         <MapPin size={16} aria-hidden="true" /> {e.location} ·{" "}
                         {timeFormat.format(e.startsAt)} Uhr
@@ -348,7 +354,7 @@ export function DashboardView({
             ) : (
               <Empty
                 title="Noch keine Termine geplant"
-                text="Sobald Veranstaltungen angelegt sind, erscheinen hier die nächsten Spieltage und Vereinstermine."
+                text="Sobald unter „Veranstaltungen“ etwas angelegt ist, erscheinen hier die nächsten Spieltage und Vereinstermine."
               />
             )}
           </Sheet>

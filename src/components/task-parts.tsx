@@ -73,8 +73,11 @@ export function DamageForm() {
 export function TaskForm({
   users,
   task,
+  eventId,
 }: {
   users: { id: string; name: string }[];
+  /** Neue Aufgabe gehört zu dieser Veranstaltung. */
+  eventId?: string;
   task?: {
     id: string;
     title: string;
@@ -91,6 +94,7 @@ export function TaskForm({
       variant={task ? "outline" : "default"}
     >
       <input type="hidden" name="id" value={task?.id ?? ""} />
+      {eventId && <input type="hidden" name="eventId" value={eventId} />}
       <label>
         Was ist zu tun?
         <input

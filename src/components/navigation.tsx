@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   LayoutDashboard,
+  PartyPopper,
   ListChecks,
   ListTodo,
   Settings,
@@ -28,6 +29,16 @@ export function Navigation({
     { href: "/", label: "Übersicht", icon: LayoutDashboard },
     ...(ready
       ? [{ href: "/dienste", label: "Dienste", icon: CalendarDays }]
+      : []),
+    ...(ready
+      ? [
+          {
+            href: "/veranstaltungen",
+            // Weiches Trennzeichen: auf dem Handy passt das Wort sonst nicht.
+            label: "Veranstal\u00ADtungen",
+            icon: PartyPopper,
+          },
+        ]
       : []),
     ...(ready
       ? [{ href: "/hallenbewirtung", label: "Hallenbewirtung", icon: Utensils }]

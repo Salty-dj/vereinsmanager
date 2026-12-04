@@ -36,9 +36,9 @@ async function uniqueSku(tx: Tx) {
   }
 }
 
-/** Buchungen aus Wareneingang („WE-…“) oder Inventur („INV-…“). */
+/** Buchungen aus Wareneingang („WE-…“), Inventur („INV-…“) oder Veranstaltung („VA-…“). */
 const isLinked = (reference: string | null) =>
-  !!reference && (reference.startsWith("WE-") || reference.startsWith("INV-"));
+  !!reference && /^(WE|INV|VA)-/.test(reference);
 
 type Entry = { entity: string; id: string };
 const tagged = (entity: string, ids: string[]): Entry[] =>
@@ -349,7 +349,7 @@ async function record(tx: Tx, input: StockInput): Promise<Entry[]> {
         throw new StockError("Diese Buchung kann hier nicht storniert werden.");
       if (isLinked(original.reference))
         throw new StockError(
-          "Wareneingänge und Inventurbuchungen werden nicht storniert. Bitte eine Korrektur buchen.",
+          "Wareneingänge, Inventur- und Veranstaltungsbuchungen werden nicht storniert. Bitte eine Korrektur buchen.",
         );
       const key = movementKey(original);
       if (
