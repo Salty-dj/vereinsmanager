@@ -466,11 +466,11 @@ export function DashboardView({
               </div>
             )}
             {data.finance && (
-              <div>
+              <Link href="/finanzen" className="admin-metric-link">
                 <h3>Einnahmen minus Ausgaben</h3>
                 <strong>{money(data.financeCents)}</strong>
-                <small>Summe aller internen Buchungen</small>
-              </div>
+                <small>Summe aller Buchungen · zu den Finanzen</small>
+              </Link>
             )}
           </div>
           {data.stock && data.stockWarnings.length > 0 && (

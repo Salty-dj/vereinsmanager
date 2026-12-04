@@ -46,6 +46,16 @@ Implementiert (Migration `20261204120000_events`):
 
 Touch-Verkauf, idempotente Abschlüsse, transaktionale Lagerabbuchung und Gegenbuchung bei Storno, Zahlarten, Schicht-/Tagesabschlüsse und interne Auswertungen. Rechtskonformen Kasseneinsatz separat prüfen; keine entsprechende Zusage durch diese Software.
 
+Implementiert (Migration `20261205120000_till`):
+
+- Rollen: Theke = Hallenbewirtung, Kassenverantwortliche und Vereinsadministration; Finanzen = Kassenverantwortliche und Vereinsadministration.
+- `/theke`: Kasse je Lagerort öffnen (Wechselgeld, optional Veranstaltung); höchstens eine offene Kasse je Lagerort (Datenbank-Index).
+- `/theke/[id]`: Touch-Kasse mit Artikelkacheln (aktive Artikel mit Verkaufspreis, Bestand am Lagerort), Warenkorb, Rückgeldrechner, Zahlarten Bar/Karte/Sonstiges. Preise kommen vom Server. Jeder Verkauf hat einen Schlüssel (`idempotencyKey`); doppelt abgeschickte Verkäufe werden nur einmal gebucht. Die Ware wird in derselben Transaktion als Verkauf (Referenz `VK-…`) abgebucht; zu wenig Bestand bricht den Verkauf ab. Kasse und Verkauf sperren die Kassenzeile (`FOR UPDATE`), damit Verkauf und Abschluss nicht kollidieren.
+- Storno nur solange die Kasse offen ist, mit Grund; die Ware wird gegengebucht. Verkaufsbuchungen lassen sich im Lager nicht stornieren.
+- Kassenabschluss: gezähltes Bargeld gegen Soll (Wechselgeld + Barverkäufe). Umsatz und eine eventuelle Differenz werden als `FinanceTransaction` (Kostenstelle „Theke“, mit Veranstaltung) gebucht und sind nicht von Hand löschbar. Danach ist die Kasse gesperrt.
+- `/finanzen`: Monatsübersicht (Einnahmen, Ausgaben, Ergebnis, Gesamtstand), Auswertung nach Kostenstelle, eigene Buchungen anlegen/löschen, Kassenabschlüsse und verkaufte Artikel des Monats.
+- Hinweis auf der Theke: interne Erfassung, keine zertifizierte Registrierkasse.
+
 ## Phase 7 – Erweiterungen
 
 In-App-Mitteilungen aus Geschäftsvorgängen, Präferenzen, Push-/E-Mail-Erweiterung, Berichte, Zeitraumfilter, Exporte, Barcode-/Kamerafunktionen und PWA-Ausbau. Externe Versanddienste optional und austauschbar halten.

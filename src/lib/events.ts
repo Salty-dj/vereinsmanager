@@ -233,6 +233,10 @@ async function record(
       if (!entry?.event)
         throw new EventError("Die Buchung wurde nicht gefunden.");
       allowed(rights(access, entry.event).money);
+      if (entry.cashSessionId)
+        throw new EventError(
+          "Buchungen aus einem Kassenabschluss können nicht entfernt werden.",
+        );
       await tx.financeTransaction.delete({ where: { id: entry.id } });
       return [{ entity: "FinanceTransaction", id: entry.id }];
     }
@@ -529,6 +533,7 @@ export async function eventDetail(actor: Actor, id: string) {
       amountCents: t.amountCents,
       description: t.description,
       bookedAt: t.bookedAt,
+      fromTill: !!t.cashSessionId,
     })),
     budget: {
       budgetCents: event.budgetCents,

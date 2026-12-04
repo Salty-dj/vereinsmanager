@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Beer,
   CalendarDays,
   LayoutDashboard,
   PartyPopper,
@@ -11,17 +12,22 @@ import {
   ShieldCheck,
   Users,
   Utensils,
+  Wallet,
   Warehouse,
 } from "lucide-react";
 export function Navigation({
   admin,
   members,
   stock,
+  till,
+  finance,
   ready,
 }: {
   admin: boolean;
   members: boolean;
   stock: boolean;
+  till: boolean;
+  finance: boolean;
   ready: boolean;
 }) {
   const path = usePathname();
@@ -49,8 +55,12 @@ export function Navigation({
           { href: "/checklisten", label: "Checklisten", icon: ListChecks },
         ]
       : []),
+    ...(till ? [{ href: "/theke", label: "Theke", icon: Beer }] : []),
     ...(stock
-      ?[{ href: "/lager", label: "Lager & Einkauf", icon: Warehouse }]
+      ? [{ href: "/lager", label: "Lager & Einkauf", icon: Warehouse }]
+      : []),
+    ...(finance
+      ? [{ href: "/finanzen", label: "Finanzen", icon: Wallet }]
       : []),
     ...(members
       ? [{ href: "/mitglieder", label: "Mitglieder & Teams", icon: Users }]

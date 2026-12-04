@@ -376,14 +376,18 @@ function Budget({ data }: { data: EventDetail }) {
                   {t.description} · {eventDay.format(t.bookedAt)}
                 </small>
               </span>
-              <EventForm
-                operation="removeFinance"
-                label="Entfernen"
-                compact
-                confirm="Diese Buchung entfernen?"
-              >
-                <input type="hidden" name="transactionId" value={t.id} />
-              </EventForm>
+              {t.fromTill ? (
+                <span className="badge">Theke</span>
+              ) : (
+                <EventForm
+                  operation="removeFinance"
+                  label="Entfernen"
+                  compact
+                  confirm="Diese Buchung entfernen?"
+                >
+                  <input type="hidden" name="transactionId" value={t.id} />
+                </EventForm>
+              )}
             </li>
           ))}
         </ul>

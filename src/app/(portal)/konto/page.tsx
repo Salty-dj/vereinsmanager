@@ -101,7 +101,7 @@ export default async function Account() {
             ],
             [
               "Theke & Finanzen",
-              "Interne Verkaufserfassung, Kassenabschlüsse und Finanzen.",
+              "Touch-Kasse an der Theke mit Lagerabbuchung, Storno, Kassenabschluss und Finanzübersicht.",
             ],
             [
               "Erweiterungen",
@@ -109,14 +109,14 @@ export default async function Account() {
             ],
           ].map(([name, description], i) => (
             <li key={name}>
-              <span className={"phase-number " + (i < 5 ? "ready" : "")}>
+              <span className={"phase-number " + (i < 6 ? "ready" : "")}>
                 {i + 1}
               </span>
               <div>
                 <h3>
                   {name}
-                  <span className={"badge " + (i < 5 ? "green" : "")}>
-                    {i < 5 ? "Umgesetzt" : "Geplant"}
+                  <span className={"badge " + (i < 6 ? "green" : "")}>
+                    {i < 6 ? "Umgesetzt" : "Geplant"}
                   </span>
                 </h3>
                 <p>{description}</p>

@@ -36,9 +36,9 @@ async function uniqueSku(tx: Tx) {
   }
 }
 
-/** Buchungen aus Wareneingang („WE-…“), Inventur („INV-…“) oder Veranstaltung („VA-…“). */
+/** Buchungen aus Wareneingang („WE-…“), Inventur („INV-…“), Veranstaltung („VA-…“) oder Theke („VK-…“). */
 const isLinked = (reference: string | null) =>
-  !!reference && /^(WE|INV|VA)-/.test(reference);
+  !!reference && /^(WE|INV|VA|VK)-/.test(reference);
 
 type Entry = { entity: string; id: string };
 const tagged = (entity: string, ids: string[]): Entry[] =>

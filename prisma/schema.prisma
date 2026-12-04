@@ -77,6 +77,10 @@ model User {
   taskComments       TaskComment[]
   checklistRuns      ChecklistExecution[]
   attachments        Attachment[]
+  openedTills        CashSession[]        @relation("CashOpener")
+  closedTills        CashSession[]        @relation("CashCloser")
+  sales              Sale[]               @relation("SaleSeller")
+  cancelledSales     Sale[]               @relation("SaleCanceller")
 
   @@index([active])
 }
@@ -186,6 +190,7 @@ model Event {
   reservations StockReservation[]
   transactions FinanceTransaction[]
   sales        Sale[]
+  tills        CashSession[]
 
   @@index([startsAt])
 }
@@ -390,6 +395,7 @@ model Warehouse {
   movements    StockMovement[]
   reservations StockReservation[]
   inventories  Inventory[]
+  tills        CashSession[]
 }
 
 model StockMovement {
@@ -488,13 +494,28 @@ model GoodsReceipt {
   item        PurchaseOrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
 }
 
+/// Eine Kassenschicht an der Theke: geöffnet mit Wechselgeld, geschlossen mit gezähltem Bargeld.
 model CashSession {
-  id           String    @id @default(cuid())
-  openedAt     DateTime  @default(now())
-  closedAt     DateTime?
-  openingCents Int
-  countedCents Int?
-  sales        Sale[]
+  id            String               @id @default(cuid())
+  openedAt      DateTime             @default(now())
+  closedAt      DateTime?
+  openingCents  Int
+  countedCents  Int?
+  /// Soll-Bargeld beim Abschluss (Wechselgeld + Barverkäufe).
+  expectedCents Int?
+  warehouseId   String?
+  eventId       String?
+  openedById    String?
+  closedById    String?
+  note          String               @default("")
+  warehouse     Warehouse?           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  event         Event?               @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  openedBy      User?                @relation("CashOpener", fields: [openedById], references: [id], onDelete: SetNull)
+  closedBy      User?                @relation("CashCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  sales         Sale[]
+  transactions  FinanceTransaction[]
+
+  @@index([closedAt, openedAt])
 }
 
 model Sale {
@@ -508,11 +529,18 @@ model Sale {
   createdAt          DateTime    @default(now())
   cancelledAt        DateTime?
   cancellationReason String?
+  sellerId           String?
+  cancelledById      String?
+  /// Bei Barzahlung: gegebener Betrag (nur zur Anzeige des Rückgelds).
+  givenCents         Int?
+  seller             User?       @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  cancelledBy        User?       @relation("SaleCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
   event              Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
   cashSession        CashSession @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
   items              SaleItem[]
 
   @@index([eventId, createdAt])
+  @@index([cashSessionId, createdAt])
 }
 
 model SaleItem {
@@ -524,18 +552,26 @@ model SaleItem {
   unitPriceCents Int
   sale           Sale    @relation(fields: [saleId], references: [id], onDelete: Restrict)
   product        Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([saleId])
+  @@index([productId])
 }
 
 model FinanceTransaction {
-  id          String   @id @default(cuid())
-  eventId     String?
-  amountCents Int
-  costCenter  String
-  description String
-  bookedAt    DateTime
-  event       Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  id            String       @id @default(cuid())
+  eventId       String?
+  amountCents   Int
+  costCenter    String
+  description   String
+  bookedAt      DateTime
+  createdAt     DateTime     @default(now())
+  /// Automatisch aus einem Kassenabschluss gebucht; nicht von Hand löschbar.
+  cashSessionId String?
+  event         Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  cashSession   CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
 
   @@index([bookedAt, eventId])
+  @@index([cashSessionId])
 }
 
 model Notification {

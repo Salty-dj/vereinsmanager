@@ -614,14 +614,18 @@ a.tally-cell.is-open:hover {
 .admin-metrics h3 {
   font-size: 17px;
 }
-.admin-metrics > div {
+.admin-metrics > div,
+.admin-metrics > a {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 18px 20px;
   border-right: 1px solid var(--line);
 }
-.admin-metrics > div:last-child {
+a.admin-metric-link:hover {
+  background: var(--band);
+}
+.admin-metrics > :last-child {
   border-right: 0;
 }
 .admin-metrics strong {
@@ -2381,5 +2385,386 @@ a.badge {
   .event-rows li {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+}
+
+/* Theke */
+.till-back {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.till-back a,
+.page-intro p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.till-open-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.till-open-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--navy);
+  border-radius: var(--radius);
+  background: var(--paper);
+  transition: background-color 160ms var(--ease);
+}
+.till-open-card:hover {
+  background: var(--band);
+}
+.till-open-card strong {
+  font-family: var(--font-cond);
+  font-size: 24px;
+  color: var(--navy);
+}
+.till-open-card span {
+  color: var(--ink-3);
+}
+.till-open-card .till-open-sum {
+  color: var(--ink);
+  font-weight: 600;
+}
+.till-open-card .till-open-go {
+  color: var(--navy);
+  font-weight: 600;
+  margin-top: 4px;
+}
+.till-register {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 20px;
+  align-items: start;
+}
+.till-products {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.till-category h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+.till-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.till-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 112px;
+  padding: 14px;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease),
+    transform 120ms var(--ease);
+}
+.till-tile:hover:not(:disabled) {
+  border-color: var(--navy);
+}
+.till-tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.till-tile:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.till-tile strong {
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  padding-right: 30px;
+}
+.till-tile .till-price {
+  margin-top: auto;
+  font-family: var(--font-cond);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.till-tile small {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.till-tile.is-picked {
+  border: 2px solid var(--navy);
+  background: var(--band);
+  padding: 13px;
+}
+.till-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: var(--navy);
+  color: var(--paper);
+  font-weight: 700;
+}
+.till-cart {
+  position: sticky;
+  top: 16px;
+}
+.till-cart h2 {
+  margin: 0;
+}
+.till-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.till-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.till-lines strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.till-lines small {
+  color: var(--ink-3);
+  font-size: 15px;
+}
+.till-steppers {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.till-steppers button,
+.till-notes button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.till-steppers button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.till-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+.till-total span {
+  font-weight: 600;
+}
+.till-total strong {
+  font-family: var(--font-cond);
+  font-size: 40px;
+  line-height: 1;
+  color: var(--navy);
+}
+.till-notes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.till-notes:empty {
+  display: none;
+}
+.till-notes button {
+  padding: 0 14px;
+  font-weight: 600;
+}
+.till-change {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 20px;
+  font-weight: 700;
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-radius: var(--radius);
+}
+.till-change.is-short {
+  background: var(--error-bg);
+  color: var(--error);
+}
+.till-pay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.till-pay button {
+  min-height: 52px;
+  padding: 8px 12px;
+  font-weight: 600;
+  background: var(--paper);
+  color: var(--navy);
+  border: 1px solid var(--navy);
+  border-radius: var(--radius);
+  transition: background-color 160ms var(--ease);
+}
+.till-pay button:hover:not(:disabled) {
+  background: var(--band);
+}
+.till-pay .till-pay-main {
+  grid-column: 1 / -1;
+  min-height: 64px;
+  font-size: 20px;
+  background: var(--navy);
+  color: var(--paper);
+}
+.till-pay .till-pay-main:hover:not(:disabled) {
+  background: var(--navy-hover);
+}
+.till-pay button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.till-clear {
+  align-self: flex-start;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.till-storno summary {
+  cursor: pointer;
+  color: var(--ink-2);
+}
+.rows li.event-money-row > .till-storno[open] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.till-cancelled {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+
+/* Finanzen */
+.finance-months {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.finance-months a {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.finance-months strong {
+  font-family: var(--font-cond);
+  font-size: 22px;
+  color: var(--navy);
+}
+.finance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.finance-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 8px;
+}
+.finance-table th,
+.finance-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+}
+.finance-table th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+.finance-table tbody th {
+  font-family: var(--font-sans);
+  font-size: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+.finance-table thead th {
+  font-size: 15px;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.finance-in {
+  color: var(--ok);
+}
+.finance-out {
+  color: var(--ink);
+}
+.rows li.event-money-row > span:first-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+.rows li.event-money-row > :last-child:not(:first-child, .till-storno[open]) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.till-jump {
+  display: none;
+}
+@media (max-width: 900px) {
+  .till-register {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .till-cart {
+    position: static;
+    scroll-margin-top: 12px;
+  }
+  /* Auf dem Handy liegt der Warenkorb unter den Artikeln: Abkürzung dorthin. */
+  .till-jump {
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 16px;
+    background: var(--navy);
+    color: var(--paper);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgb(20 32 46 / 0.25);
+  }
+}
+@media (max-width: 760px) {
+  .till-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .finance-table th,
+  .finance-table td {
+    padding: 8px 4px;
+    font-size: 15px;
   }
 }

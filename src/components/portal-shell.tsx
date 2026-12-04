@@ -7,6 +7,8 @@ export function PortalShell({
   admin,
   members,
   stock,
+  till,
+  finance,
   ready,
   logoutAction,
   children,
@@ -16,6 +18,8 @@ export function PortalShell({
   admin: boolean;
   members: boolean;
   stock: boolean;
+  till: boolean;
+  finance: boolean;
   ready: boolean;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -30,7 +34,14 @@ export function PortalShell({
     <div className="portal">
       <aside className="sidebar">
         <ClubMark href="/" />
-        <Navigation admin={admin} members={members} stock={stock} ready={ready} />
+        <Navigation
+          admin={admin}
+          members={members}
+          stock={stock}
+          till={till}
+          finance={finance}
+          ready={ready}
+        />
         <div className="sidebar-user">
           <span className="avatar" aria-hidden="true">
             {initials}
