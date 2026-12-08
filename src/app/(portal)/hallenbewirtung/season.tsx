@@ -416,6 +416,16 @@ function dayShifts(day: HallDay, choice: DayChoice, p: ShiftParameters) {
           start: minutesToWall(at),
           end: minutesToWall(Math.min(at + p.duration, end)),
         });
+    // Kurzer Rest: an den vorherigen Dienst anhängen (wie auf dem Server).
+    const last = shifts.at(-1);
+    if (
+      shifts.length > 1 &&
+      last &&
+      wallToMinutes(last.end) - wallToMinutes(last.start) < p.duration / 2
+    ) {
+      shifts.pop();
+      shifts[shifts.length - 1].end = last.end;
+    }
     return { venue: halls.map((hall) => hall.venue).join(" + "), shifts };
   });
 }

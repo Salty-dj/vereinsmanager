@@ -247,7 +247,7 @@ test("one shared catering for both halls with extra person and cakes", async () 
     include: { shifts: { orderBy: { startsAt: "asc" } }, cakes: true },
   });
   expect(plan.venue).toBe(`${key}-A + ${key}-B`);
-  expect(plan.shifts.map((shift) => shift.requiredHelpers)).toEqual([3, 2, 2]);
+  expect(plan.shifts.map((shift) => shift.requiredHelpers)).toEqual([3, 2]);
   expect(new Set(plan.cakes.map((cake) => cake.teamId))).toEqual(
     new Set([ownTeam, otherTeam]),
   );

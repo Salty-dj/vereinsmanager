@@ -119,6 +119,17 @@ export function splitShifts(
       startsAt: new Date(start),
       endsAt: new Date(Math.min(start + duration * minute, +endsAt)),
     });
+  // Ein kurzer Rest (weniger als die halbe Dienstlänge) wird an den
+  // vorherigen Dienst angehängt statt ein eigener Mini-Dienst zu werden.
+  const last = slots.at(-1);
+  if (
+    slots.length > 1 &&
+    last &&
+    +last.endsAt - +last.startsAt < (duration * minute) / 2
+  ) {
+    slots.pop();
+    slots[slots.length - 1].endsAt = last.endsAt;
+  }
   return slots;
 }
 function ruleApplies(

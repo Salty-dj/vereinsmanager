@@ -55,12 +55,19 @@ test("hall privileges do not confer permissions for accounts or other modules", 
   expect(can(["CLUB_ADMIN"], "hall")).toBe(true);
 });
 
-test("manual shift generation retains a shorter final shift", () => {
-  expect(
-    splitShifts(time(8), time(14), 150).map(
+test("a short final remainder is added to the previous shift", () => {
+  const lengths = (end: Date, duration: number) =>
+    splitShifts(time(8), end, duration).map(
       ({ startsAt, endsAt }) => (+endsAt - +startsAt) / 60000,
-    ),
-  ).toEqual([150, 150, 60]);
+    );
+  // 60 Minuten Rest sind weniger als die halbe Dienstlänge (75).
+  expect(lengths(time(14), 150)).toEqual([150, 210]);
+  // 20 Minuten Rest, wie 21:30–21:50 Uhr.
+  expect(lengths(new Date(+time(13) + 20 * 60000), 150)).toEqual([150, 170]);
+  // Ein langer Rest bleibt ein eigener Dienst.
+  expect(lengths(time(15), 150)).toEqual([150, 150, 120]);
+  // Ein einzelner kurzer Dienst bleibt bestehen.
+  expect(lengths(time(9), 150)).toEqual([60]);
 });
 
 test("away travel, hard rules, team blocks, minimum rest and maximum are enforced", () => {
