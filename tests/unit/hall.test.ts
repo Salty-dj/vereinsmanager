@@ -12,6 +12,7 @@ import {
   type Slot,
 } from "../../src/lib/hall/planner";
 import { proposeRules } from "../../src/lib/hall/rule-text";
+import { defaultDurations, matchMinutes } from "../../src/lib/hall/league";
 
 const time = (hour: number, day = 12) => new Date(Date.UTC(2027, 0, day, hour));
 const slot = (
@@ -43,6 +44,7 @@ const options: Options = {
   blockedMemberIds: [],
   blocks: [],
   rules: [],
+  days: [],
 };
 
 test("hall privileges do not confer permissions for accounts or other modules", () => {
@@ -189,4 +191,48 @@ test("PDF with a text layer produces a preview row", async () => {
   pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map((offset) => String(offset).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n${xref}\n%%EOF\n`;
   const result = await readSchedule(new File([pdf], "spielplan.pdf"));
   expectFixture(result.rows[0]);
+});
+
+test("a pasted hall schedule reads weekday dates, leagues and own halls", async () => {
+  const { readScheduleText } = await import("../../src/lib/hall/import");
+  const pasted = [
+    "Staffel\tNr.\tTL\tHalle\tDatum\tZeit\tHeim\tGast\tKommentar",
+    "M-BL-2-NA\t350305\t845\t4009\tSa, 17.04.2027\t16:00\tTSV Denkendorf 2\tSG He-Li 2\t",
+    "wB-BK-2-NA\t311594\t845\t4009\tSa, 19.09.2026\t16:00\tTSV Denkendorf\tHSG Owen-Lenn 2\t",
+    "gF-3d-NA\t313330\t845\t4010\tSo, 08.11.2026\t12:00\tTSV Heiningen 2\tTSV Denkendorf 2\t",
+    "gF-1c-4+1-NA\t313165\t845\t4010\tSo, 08.11.2026\t10:00\tTV Plochingen\tKuGiS\t",
+    "F-OL-1-BW\t902652\t845\t4009\tSa, 19.09.2026\t18:00\tTSV Denkendorf\tSF Schwaikheim\t",
+    "wD-2BK-3-NA\t312290\t845\t4010\tSo, 04.10.2026\t10:30\tTSV Denkendorf\tSG Aidl-Ehni 2\t",
+  ].join("\n");
+  const { rows } = readScheduleText(pasted);
+  expect(
+    rows.map((r) => [r.date, r.time, r.number, r.venue, r.teamLabel, r.ownHome]),
+  ).toEqual([
+    ["2027-04-17", "16:00", "350305", "4009", "Männer 2", true],
+    ["2026-09-19", "16:00", "311594", "4009", "weibliche B-Jugend", true],
+    ["2026-11-08", "12:00", "313330", "4010", "gemischte F-Jugend 2", true],
+    ["2026-11-08", "10:00", "313165", "4010", "gemischte F-Jugend", true],
+    ["2026-09-19", "18:00", "902652", "4009", "Frauen 1", true],
+    ["2026-10-04", "10:30", "312290", "4010", "weibliche D-Jugend", true],
+  ]);
+  expect(rows[0].league).toBe("M-BL-2-NA");
+});
+
+test("games away from the club's halls are not catering games", async () => {
+  const { readScheduleText } = await import("../../src/lib/hall/import");
+  const { rows } = readScheduleText(
+    "Staffel;Halle;Datum;Zeit;Heim;Gast\nM-VL-1-BW;4009;19.09.2026;20:00;TSV Denkendorf;TV Bittenfeld 3\nM-VL-1-BW;5120;26.09.2026;18:00;TV Bittenfeld 3;TSV Denkendorf",
+  );
+  expect(rows.map((r) => [r.teamLabel, r.ownHome])).toEqual([
+    ["Männer 1", true],
+    ["Männer 1", false],
+  ]);
+});
+
+test("match end uses BWHV play time plus surcharge, festivals as a whole", () => {
+  expect(matchMinutes("Erwachsene", defaultDurations)).toBe(80);
+  expect(matchMinutes("B-Jugend", defaultDurations)).toBe(70);
+  expect(matchMinutes("D-Jugend", defaultDurations, 15)).toBe(55);
+  expect(matchMinutes("F-Jugend", defaultDurations)).toBe(120);
+  expect(matchMinutes(null, defaultDurations)).toBe(80);
 });

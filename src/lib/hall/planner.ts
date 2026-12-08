@@ -45,6 +45,20 @@ export const optionsSchema = z
     blocks: z.array(blockSchema).max(300),
     blockedMemberIds: z.array(id).max(500),
     rules: rulesSchema,
+    /** Einstellungen je Spieltag aus dem Auswahlmenü. */
+    days: z
+      .array(
+        z.object({
+          day: hallDay,
+          /** Spiele in beiden Hallen: eine gemeinsame Bewirtung. */
+          merge: z.boolean(),
+          cakes: minutes(30),
+          /** Beginn der Schichten, die eine Person mehr brauchen. */
+          extra: z.array(wall).max(60),
+        }),
+      )
+      .max(400)
+      .default([]),
   })
   .refine(
     ({ from, to }) =>

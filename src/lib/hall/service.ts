@@ -4,6 +4,7 @@ import { db } from "../db";
 import { dutyTime } from "../duty-input";
 import { can } from "../roles";
 import { fixture, importRowSchema, type ImportRow } from "./import";
+import { classify } from "./league";
 import {
   dayOf,
   hallDay,
@@ -874,7 +875,26 @@ export async function savePlan(tx: Tx, data: z.infer<typeof editPlanSchema>) {
   return { id: plan.id };
 }
 
-export async function importMatches(tx: Tx, rows: ImportRow[]) {
+export async function importMatches(tx: Tx, input: ImportRow[]) {
+  // „new:Name“: Mannschaft aus der Staffel, die es noch nicht gibt.
+  const created = new Map<string, string>();
+  for (const row of input) {
+    if (!row.teamId.startsWith("new:") || created.has(row.teamId)) continue;
+    const name = row.teamId.slice(4).trim().replace(/\s+/g, " ");
+    if (!name || name.length > 100)
+      throw new HallError("Ungültiger Name für eine neue Mannschaft.");
+    const team = await tx.team.upsert({
+      where: { name },
+      update: {},
+      create: { name, ageGroup: classify(row.league)?.group ?? null },
+      select: { id: true },
+    });
+    created.set(row.teamId, team.id);
+  }
+  const rows = input.map((row) => ({
+    ...row,
+    teamId: created.get(row.teamId) ?? row.teamId,
+  }));
   const teams = [...new Set(rows.map((row) => row.teamId))];
   if ((await tx.team.count({ where: { id: { in: teams } } })) !== teams.length)
     throw new HallError("Mindestens eine Mannschaft ist nicht mehr vorhanden.");
@@ -928,7 +948,7 @@ export async function importMatches(tx: Tx, rows: ImportRow[]) {
     skipDuplicates: true,
   });
   const duplicates = rows.length - inserted;
-  return { inserted, duplicates };
+  return { inserted, duplicates, teams: created.size };
 }
 
 const windowFor = ({ from, to }: Pick<Options, "from" | "to">) => ({
@@ -970,14 +990,24 @@ export async function generateSeason(tx: Tx, options: Options) {
     where: { startsAt: window },
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
   });
+  const settings = new Map(options.days.map((entry) => [entry.day, entry]));
   const homes = new Map<string, typeof matches>();
+  const hallsOfDay = new Map<string, Set<string>>();
   for (const match of matches) {
     const day = dayOf(match.startsAt);
     if (!match.ownHome || day < options.from || day > options.to) continue;
-    const key = JSON.stringify([
+    hallsOfDay.set(
       day,
-      match.venue.trim().toLocaleLowerCase("de"),
-    ]);
+      (hallsOfDay.get(day) ?? new Set()).add(venueKey(match.venue)),
+    );
+  }
+  for (const match of matches) {
+    const day = dayOf(match.startsAt);
+    if (!match.ownHome || day < options.from || day > options.to) continue;
+    // Haken „Spieltag in beiden Hallen“: eine gemeinsame Bewirtung.
+    const merged =
+      settings.get(day)?.merge && (hallsOfDay.get(day)?.size ?? 0) > 1;
+    const key = JSON.stringify([day, merged ? "*" : venueKey(match.venue)]);
     const list = homes.get(key) ?? [];
     list.push(match);
     homes.set(key, list);
@@ -986,7 +1016,10 @@ export async function generateSeason(tx: Tx, options: Options) {
     throw new HallError("Keine bestätigten Heimspiele im gewählten Zeitraum.");
   const plans = await tx.hallPlan.findMany({
     where: { day: { gte: options.from, lte: options.to } },
-    include: { shifts: { include: { _count: { select: { members: true } } } } },
+    include: {
+      shifts: { include: { _count: { select: { members: true } } } },
+      cakes: { select: { position: true } },
+    },
   });
   const rules = options as Prisma.InputJsonValue;
   const pending: Slot[] = [];
@@ -997,19 +1030,31 @@ export async function generateSeason(tx: Tx, options: Options) {
     startsAt: Date;
     endsAt: Date;
   })[] = [];
+  const cakePlans: { planId: string; wanted: number; have: number[] }[] = [];
+  const extras = new Map<string, Set<string>>();
   for (const [key, games] of homes) {
     const first = games[0];
     const day = dayOf(first.startsAt);
+    const config = settings.get(day);
+    const halls = [...new Set(games.map(({ venue }) => venue.trim()))].sort(
+      (a, b) => a.localeCompare(b, "de"),
+    );
+    const venue = halls.join(" + ");
+    const shared = (other: string) =>
+      venuesOf(other).some((hall) => halls.map(venueKey).includes(hall));
     const existing = plans.filter(
       (plan) =>
-        plan.generatedKey === key ||
-        (plan.day === day &&
-          plan.venue.trim().toLocaleLowerCase("de") ===
-            first.venue.trim().toLocaleLowerCase("de")),
+        plan.generatedKey === key || (plan.day === day && shared(plan.venue)),
     );
     if (existing.length) {
       for (const plan of existing) {
         if (plan.publishedAt) continue;
+        if (config?.cakes)
+          cakePlans.push({
+            planId: plan.id,
+            wanted: config.cakes,
+            have: plan.cakes.map(({ position }) => position),
+          });
         const open = plan.shifts.filter(
           (shift) =>
             !shift.locked &&
@@ -1029,20 +1074,20 @@ export async function generateSeason(tx: Tx, options: Options) {
       Math.max(...games.map(({ endsAt }) => +endsAt)) + options.after * 60000,
     );
     const blocked = [...plans, ...newPlans].some(
-      (plan) =>
-        plan.venue.trim().toLocaleLowerCase("de") ===
-          first.venue.trim().toLocaleLowerCase("de") &&
-        overlap({ startsAt, endsAt }, plan),
+      (plan) => shared(plan.venue) && overlap({ startsAt, endsAt }, plan),
     );
     if (blocked) {
       skipped++;
       continue;
     }
     splitShifts(startsAt, endsAt, options.duration);
+    extras.set(key, new Set(config?.extra ?? []));
+    if (config?.cakes)
+      cakePlans.push({ planId: key, wanted: config.cakes, have: [] });
     newPlans.push({
       day,
-      title: "Heimspieltag",
-      venue: first.venue,
+      title: halls.length > 1 ? "Heimspieltag (beide Hallen)" : "Heimspieltag",
+      venue,
       startsAt,
       endsAt,
       generatedKey: key,
@@ -1057,13 +1102,24 @@ export async function generateSeason(tx: Tx, options: Options) {
           (slot) => ({
             ...slot,
             planId: plan.id,
-            requiredHelpers: options.people,
+            // Ausgewählte Schichten brauchen eine Person mehr.
+            requiredHelpers:
+              options.people +
+              Number(
+                extras.get(plan.generatedKey ?? "")?.has(
+                  wallValue(slot.startsAt),
+                ) ?? false,
+              ),
           }),
         ),
       ),
     });
     pending.push(...slots);
+    for (const plan of created)
+      for (const entry of cakePlans)
+        if (entry.planId === plan.generatedKey) entry.planId = plan.id;
   }
+  const cakes = await addCakes(tx, options, cakePlans);
   const results = schedule(
     pending,
     matches,
@@ -1095,7 +1151,64 @@ export async function generateSeason(tx: Tx, options: Options) {
     skipped,
     assigned: results.filter((r) => r.teamId).length,
     unassigned: results.filter((r) => !r.teamId).length,
+    cakes,
   };
+}
+
+const venueKey = (venue: string) => venue.trim().toLocaleLowerCase("de");
+/** Ein Plan kann mehrere Hallen haben: „4009 + 4010“. */
+const venuesOf = (venue: string) => venue.split(" + ").map(venueKey);
+
+/**
+ * Legt fehlende Kuchen an und verteilt alle offenen Kuchen gleichmäßig auf
+ * die zugelassenen Mannschaften (wer bisher die wenigsten hat, ist dran).
+ */
+async function addCakes(
+  tx: Tx,
+  options: Options,
+  wanted: { planId: string; wanted: number; have: number[] }[],
+) {
+  const missing = wanted.flatMap(({ planId, wanted, have }) =>
+    Array.from({ length: wanted }, (_, i) => i + 1)
+      .filter((position) => !have.includes(position))
+      .map((position) => ({ planId, position })),
+  );
+  if (missing.length)
+    await tx.hallCake.createMany({ data: missing, skipDuplicates: true });
+  const teams = [...new Set(options.teamIds)]
+    .filter((team) => !options.excluded.includes(team))
+    .sort();
+  const season = await tx.hallCake.findMany({
+    where: { plan: { day: { gte: options.from, lte: options.to } } },
+    include: { plan: { select: { publishedAt: true, startsAt: true } } },
+    orderBy: [{ plan: { startsAt: "asc" } }, { position: "asc" }],
+  });
+  const count = new Map(teams.map((team) => [team, 0]));
+  for (const cake of season)
+    if (cake.teamId && count.has(cake.teamId))
+      count.set(cake.teamId, (count.get(cake.teamId) ?? 0) + 1);
+  let assigned = 0;
+  for (const cake of season) {
+    if (cake.teamId || cake.plan.publishedAt || !teams.length) continue;
+    const sameDay = season.filter(
+      (other) => other.planId === cake.planId && other.teamId,
+    );
+    const teamId = [...teams].sort(
+      (a, b) =>
+        Number(sameDay.some((o) => o.teamId === a)) -
+          Number(sameDay.some((o) => o.teamId === b)) ||
+        (count.get(a) ?? 0) - (count.get(b) ?? 0) ||
+        a.localeCompare(b),
+    )[0];
+    await tx.hallCake.update({
+      where: { id: cake.id },
+      data: { teamId, revision: { increment: 1 } },
+    });
+    cake.teamId = teamId;
+    count.set(teamId, (count.get(teamId) ?? 0) + 1);
+    assigned++;
+  }
+  return { created: missing.length, assigned };
 }
 
 function planOptions(plan: {
@@ -1124,6 +1237,7 @@ function planOptions(plan: {
         blockedMemberIds: [],
         blocks: [],
         rules: [],
+        days: [],
       };
 }
 
@@ -1265,4 +1379,129 @@ export function hallPlanScope(
       { shifts: { some: { teamId: { in: teamIds } } } },
     ],
   };
+}
+
+/** Heimspieltage im Zeitraum für das Auswahlmenü vor dem Erstellen. */
+export async function seasonDays(tx: Tx, from: string, to: string) {
+  const [matches, plans] = await Promise.all([
+    tx.hallMatch.findMany({
+      where: { startsAt: windowFor({ from, to }), ownHome: true },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      select: { venue: true, startsAt: true, endsAt: true },
+    }),
+    tx.hallPlan.findMany({
+      where: { day: { gte: from, lte: to } },
+      select: { day: true },
+    }),
+  ]);
+  const days = new Map<
+    string,
+    Map<string, { venue: string; start: string; end: string; games: number }>
+  >();
+  for (const match of matches) {
+    const day = dayOf(match.startsAt);
+    if (day < from || day > to) continue;
+    const halls = days.get(day) ?? new Map();
+    const venue = match.venue.trim();
+    const hall = halls.get(venueKey(venue));
+    const start = wallValue(match.startsAt);
+    const end = wallValue(match.endsAt);
+    halls.set(
+      venueKey(venue),
+      hall
+        ? {
+            ...hall,
+            start: hall.start < start ? hall.start : start,
+            end: hall.end > end ? hall.end : end,
+            games: hall.games + 1,
+          }
+        : { venue, start, end, games: 1 },
+    );
+    days.set(day, halls);
+  }
+  const planned = new Set(plans.map(({ day }) => day));
+  return [...days].map(([day, halls]) => ({
+    day,
+    planned: planned.has(day),
+    halls: [...halls.values()].sort((a, b) =>
+      a.venue.localeCompare(b.venue, "de"),
+    ),
+  }));
+}
+
+export const cakeSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("save"),
+    id,
+    revision: z.number().int().nonnegative(),
+    teamId: id.nullable().optional(),
+    bakerName: helperName,
+  }),
+  z.object({ kind: z.literal("add"), planId: id }),
+  z.object({ kind: z.literal("remove"), id }),
+]);
+
+/**
+ * Kuchen bearbeiten: Hallenbewirtung darf alles, Mannschaftsverantwortliche
+ * tragen bei Kuchen ihrer Mannschaft ein, wer backt.
+ */
+export function saveCake(actorId: string, input: z.infer<typeof cakeSchema>) {
+  return withHallActor(actorId, async (tx, roles) => {
+    const coordinator = can(roles, "hall");
+    if (input.kind === "add") {
+      if (!coordinator) throw new HallError("Zugriff nicht erlaubt.");
+      const plan = await tx.hallPlan.findUnique({
+        where: { id: input.planId },
+        include: { cakes: { select: { position: true } } },
+      });
+      if (!plan) throw new HallError("Plan nicht gefunden.");
+      if (plan.cakes.length >= 30)
+        throw new HallError("Höchstens 30 Kuchen je Spieltag.");
+      await tx.hallCake.create({
+        data: {
+          planId: plan.id,
+          position: Math.max(0, ...plan.cakes.map((c) => c.position)) + 1,
+        },
+      });
+      return;
+    }
+    const cake = await tx.hallCake.findUnique({ where: { id: input.id } });
+    if (!cake) throw new HallError("Kuchen nicht gefunden.");
+    if (input.kind === "remove") {
+      if (!coordinator) throw new HallError("Zugriff nicht erlaubt.");
+      await tx.hallCake.delete({ where: { id: cake.id } });
+      return;
+    }
+    if (cake.revision !== input.revision)
+      throw new HallError("Der Kuchen wurde zwischenzeitlich geändert.");
+    const teamChange =
+      input.teamId !== undefined && input.teamId !== cake.teamId;
+    if (!coordinator) {
+      const allowed =
+        cake.teamId &&
+        (await tx.hallTeamManager.findFirst({
+          where: {
+            teamId: cake.teamId,
+            member: { userId: actorId, active: true },
+          },
+          select: { memberId: true },
+        }));
+      if (!allowed || teamChange)
+        throw new HallError("Zugriff nicht erlaubt.");
+    }
+    if (
+      teamChange &&
+      input.teamId &&
+      !(await tx.team.findUnique({ where: { id: input.teamId } }))
+    )
+      throw new HallError("Die Mannschaft ist nicht mehr vorhanden.");
+    await tx.hallCake.update({
+      where: { id: cake.id },
+      data: {
+        bakerName: input.bakerName,
+        ...(teamChange ? { teamId: input.teamId } : {}),
+        revision: { increment: 1 },
+      },
+    });
+  });
 }

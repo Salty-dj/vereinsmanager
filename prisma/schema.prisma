@@ -158,6 +158,7 @@ model Team {
   hallShifts   HallShift[]
   hallMatches  HallMatch[]
   hallManagers HallTeamManager[]
+  hallCakes    HallCake[]
 }
 
 model TeamMember {
@@ -650,6 +651,7 @@ model HallPlan {
   generatedKey String?     @unique
   shifts       HallShift[]
   tasks        HallTask[]
+  cakes        HallCake[]
 
   @@index([day])
 }
@@ -681,6 +683,21 @@ model HallShift {
 
   @@index([planId, startsAt])
   @@index([teamId, startsAt])
+}
+
+/// Kuchen, die eine Mannschaft für einen Spieltag backt und mitbringt.
+model HallCake {
+  id        String   @id @default(cuid())
+  planId    String
+  position  Int
+  teamId    String?
+  bakerName String   @default("")
+  revision  Int      @default(0)
+  plan      HallPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  team      Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, position])
+  @@index([teamId])
 }
 
 model HallTask {

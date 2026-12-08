@@ -4,10 +4,11 @@ import { z } from "zod";
 import { assertOrigin, requirePermission, requireReadyUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DutyError } from "@/lib/duty-input";
-import { readSchedule } from "@/lib/hall/import";
-import { optionsSchema } from "@/lib/hall/planner";
+import { readSchedule, readScheduleText } from "@/lib/hall/import";
+import { hallDay, optionsSchema } from "@/lib/hall/planner";
 import { proposeRules } from "@/lib/hall/rule-text";
 import {
+  cakeSchema,
   createPlanSchema,
   editPlanSchema,
   generateSeason,
@@ -24,7 +25,9 @@ import {
   publishPlan,
   savePlan,
   saveHallManagers,
+  saveCake,
   saveShiftStaffing,
+  seasonDays,
   shiftStaffingSchema,
 } from "@/lib/hall/service";
 
@@ -85,6 +88,39 @@ export async function updateHallStaffing(input: unknown) {
           : "Die Schicht konnte nicht gespeichert werden.",
     };
   }
+}
+
+export async function updateHallCake(input: unknown) {
+  const actor = await requireReadyUser();
+  await assertOrigin();
+  const parsed = cakeSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false as const, error: "Ungültige Kuchen-Eingabe." };
+  try {
+    await saveCake(actor.id, parsed.data);
+    revalidatePath("/hallenbewirtung");
+    return { ok: true as const };
+  } catch (error) {
+    return {
+      ok: false as const,
+      error:
+        error instanceof HallError
+          ? error.message
+          : "Der Kuchen konnte nicht gespeichert werden.",
+    };
+  }
+}
+
+/** Heimspieltage für das Auswahlmenü vor dem Erstellen der Dienste. */
+export async function previewHallDays(from: string, to: string) {
+  await requirePermission("hall");
+  await assertOrigin();
+  const range = z.object({ from: hallDay, to: hallDay }).safeParse({ from, to });
+  if (!range.success || range.data.from > range.data.to)
+    return { error: "Bitte einen gültigen Zeitraum wählen." };
+  return {
+    days: await db.$transaction((tx) => seasonDays(tx, from, to)),
+  };
 }
 
 export async function updateHallManagers(input: unknown) {
@@ -177,25 +213,38 @@ export async function previewHallImport(data: FormData) {
   await requirePermission("hall");
   await assertOrigin();
   const file = data.get("file");
-  if (!(file instanceof File)) return { error: "Bitte eine Datei auswählen." };
+  const pasted = data.get("text");
+  const text = typeof pasted === "string" ? pasted : "";
+  const hasFile = file instanceof File && file.size > 0;
+  if (!hasFile && !text.trim())
+    return { error: "Bitte eine Datei auswählen oder den Spielplan einfügen." };
   try {
     const [{ rows, notes }, teams] = await Promise.all([
-      readSchedule(file),
+      hasFile ? readSchedule(file) : readScheduleText(text),
       db.team.findMany({ select: { id: true, name: true } }),
     ]);
-    const normalize = (value: string) => value.trim().toLocaleLowerCase("de");
+    const normalize = (value: string) =>
+      value.trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
     for (const row of rows) {
-      const matches = teams.filter(({ name }) =>
-        [row.home, row.away, row.teamLabel].some(
-          (label) => normalize(label) === normalize(name),
-        ),
-      );
+      const byLabel = row.teamLabel
+        ? teams.filter(({ name }) => normalize(name) === normalize(row.teamLabel))
+        : [];
+      const matches = byLabel.length
+        ? byLabel
+        : teams.filter(({ name }) =>
+            [row.home, row.away].some(
+              (label) => normalize(label) === normalize(name),
+            ),
+          );
       if (matches.length === 1) {
         row.teamId = matches[0].id;
         if (normalize(row.away) === normalize(matches[0].name))
           row.ownHome = false;
         if (normalize(row.home) === normalize(matches[0].name))
           row.ownHome = true;
+      } else if (row.league && row.teamLabel) {
+        // Mannschaft gibt es noch nicht: beim Übernehmen neu anlegen.
+        row.teamId = `new:${row.teamLabel}`;
       }
     }
     return { rows, notes };

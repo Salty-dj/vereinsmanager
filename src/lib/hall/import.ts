@@ -2,6 +2,7 @@ import { inflateRawSync } from "node:zlib";
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
 import { dutyTime } from "../duty-input";
+import { classify, clubNumber } from "./league";
 import { hallDay } from "./planner";
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -14,8 +15,9 @@ export const importRowSchema = z.object({
   venue: z.string().trim().min(1).max(160),
   number: z.string().trim().max(80),
   teamLabel: z.string().trim().max(160),
-  teamId: z.string().min(1).max(100),
+  teamId: z.string().min(1).max(200),
   ownHome: z.boolean(),
+  league: z.string().trim().max(80).default(""),
 });
 export type ImportRow = z.infer<typeof importRowSchema>;
 const normalize = (value: string) =>
@@ -29,7 +31,9 @@ const text = (value: unknown) =>
       ? String(value).trim()
       : "";
 
-function asDate(value: string) {
+function asDate(raw: string) {
+  // „Sa, 17.04.2027“: Wochentag vor dem Datum weglassen.
+  const value = raw.replace(/^[A-Za-zÄÖÜäöü]{2,10}\.?,?\s+(?=\d)/, "");
   const german = value.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2}|\d{4})$/);
   if (german)
     return `${german[3].length === 2 ? "20" : ""}${german[3]}-${german[2].padStart(2, "0")}-${german[1].padStart(2, "0")}`;
@@ -70,6 +74,7 @@ export function rowsFromTable(table: unknown[][]): ImportRow[] {
     venue: ["halle", "spielort", "sporthalle", "ort", "venue", "hallenname"],
     number: ["spielnummer", "spielnr", "spiel", "nr", "nummer", "number"],
     teamLabel: ["mannschaft", "team", "vereinsmannschaft"],
+    league: ["staffel", "liga", "klasse", "spielklasse", "altersklasse"],
     side: [
       "heimspiel",
       "seite",
@@ -97,12 +102,13 @@ export function rowsFromTable(table: unknown[][]): ImportRow[] {
       columns.findIndex((name) => labels[key].includes(name)),
     ]),
   );
-  return table
+  const rows: ImportRow[] = table
     .slice(first + 1)
     .filter((row) => row.some((item) => text(item)))
     .map((row) => {
       const get = (key: keyof typeof labels) => text(row[positions[key]]);
       const date = get("date");
+      const league = get("league");
       return {
         date: asDate(date),
         time: asTime(
@@ -113,11 +119,30 @@ export function rowsFromTable(table: unknown[][]): ImportRow[] {
         away: get("away"),
         venue: get("venue"),
         number: get("number"),
-        teamLabel: get("teamLabel"),
+        teamLabel:
+          get("teamLabel") ||
+          classify(league, get("home"), get("away"))?.label ||
+          "",
         teamId: "",
         ownHome: !/^(nein|auswärts|away|false|0)$/i.test(get("side")),
+        league,
       };
     });
+  if (positions.side < 0) {
+    // Ohne Spalte „Heimspiel“: Spiele in den Hallen, in denen der Verein
+    // Heimspiele hat, gelten als Spiele in der eigenen Halle (auch Turniere).
+    const halls = new Set(
+      rows
+        .filter((row) => clubNumber(row.home) !== null)
+        .map((row) => row.venue.toLocaleLowerCase("de")),
+    );
+    if (halls.size)
+      for (const row of rows)
+        row.ownHome =
+          clubNumber(row.home) !== null ||
+          halls.has(row.venue.toLocaleLowerCase("de"));
+  }
+  return rows;
 }
 export function fixture(row: ImportRow) {
   const startsAt = dutyTime(row.date + "T" + row.time);
@@ -199,6 +224,36 @@ function inspectWorkbook(data: Buffer) {
   }
 }
 
+/** CSV-Text oder aus einer Webseite kopierte Tabelle (Tabulatoren). */
+export function rowsFromText(source: string) {
+  const first = source.split(/\r?\n/).find((line) => line.trim()) ?? "";
+  const delimiter = [";", "\t", ","].sort(
+    (a, b) => first.split(b).length - first.split(a).length,
+  )[0];
+  return rowsFromTable(
+    parse(source, {
+      delimiter,
+      bom: true,
+      skip_empty_lines: true,
+      relax_column_count: true,
+      relax_quotes: true,
+      trim: true,
+      max_record_size: 16384,
+      to: 1002,
+    }),
+  );
+}
+
+export function readScheduleText(source: string) {
+  if (!source.trim() || source.length > 300_000)
+    throw new Error("Der eingefügte Spielplan ist leer oder zu lang.");
+  const rows = rowsFromText(source);
+  if (!rows.length) throw new Error("Keine Spiele erkannt.");
+  if (rows.length > 1000)
+    throw new Error("Pro Import sind höchstens 1.000 Spiele möglich.");
+  return { rows, notes: [] as string[] };
+}
+
 export async function readSchedule(file: File) {
   if (file.size > 3 * 1024 * 1024 || !file.size)
     throw new Error("Dateien müssen zwischen 1 Byte und 3 MB groß sein.");
@@ -206,21 +261,7 @@ export async function readSchedule(file: File) {
   let rows: ImportRow[] = [];
   const notes: string[] = [];
   if (extension === "csv") {
-    const source = await file.text();
-    const first = source.split(/\r?\n/).find((line) => line.trim()) ?? "";
-    const delimiter = [";", "\t", ","].sort(
-      (a, b) => first.split(b).length - first.split(a).length,
-    )[0];
-    rows = rowsFromTable(
-      parse(source, {
-        delimiter,
-        bom: true,
-        skip_empty_lines: true,
-        relax_column_count: true,
-        max_record_size: 16384,
-        to: 1002,
-      }),
-    );
+    rows = rowsFromText(await file.text());
   } else if (extension === "xlsx") {
     const { Workbook } = await import("exceljs");
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -237,11 +278,18 @@ export async function readSchedule(file: File) {
         table.push(
           (row.values as unknown[])
             .slice(1)
-            .map((cell) =>
-              cell && typeof cell === "object" && "result" in cell
-                ? cell.result
-                : cell,
-            ),
+            .map((cell) => {
+              if (!cell || typeof cell !== "object" || cell instanceof Date)
+                return cell;
+              // Formeln, formatierter Text und Links (z. B. Vereinsnamen).
+              if ("result" in cell) return cell.result;
+              if ("richText" in cell && Array.isArray(cell.richText))
+                return cell.richText
+                  .map((part: { text?: unknown }) => String(part.text ?? ""))
+                  .join("");
+              if ("text" in cell) return cell.text;
+              return "";
+            }),
         ),
       );
       try {
@@ -287,6 +335,7 @@ export async function readSchedule(file: File) {
           teamLabel: "",
           teamId: "",
           ownHome: true,
+          league: "",
         });
       }
       if (dated.length !== rows.length || rows.some((r) => !r.away || !r.venue))

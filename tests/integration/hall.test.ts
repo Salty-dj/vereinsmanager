@@ -140,11 +140,12 @@ test("confirmed imports deduplicate and automatic replanning preserves assignmen
     teamLabel: "",
     teamId: ownTeam,
     ownHome: true,
+    league: "",
   };
   const result = await hallWrite(hallId, (tx) =>
     importMatches(tx, [row, row, { ...row, number: "" }]),
   );
-  expect(result).toEqual({ inserted: 1, duplicates: 2 });
+  expect(result).toEqual({ inserted: 1, duplicates: 2, teams: 0 });
   const config: Options = {
     from: "2085-02-01",
     to: "2085-02-28",
@@ -163,6 +164,7 @@ test("confirmed imports deduplicate and automatic replanning preserves assignmen
     blocks: [],
     rules: [],
     blockedMemberIds: [],
+    days: [],
   };
   expect(
     await hallWrite(hallId, (tx) => generateSeason(tx, config)),
@@ -192,6 +194,63 @@ test("confirmed imports deduplicate and automatic replanning preserves assignmen
   await expect(
     hallWrite(hallId, (tx) => publishPlan(tx, plans[0].id, 0, true)),
   ).rejects.toThrow("Eigenes Spiel");
+});
+
+test("one shared catering for both halls with extra person and cakes", async () => {
+  // Eigener Tag je Lauf, damit alte Testdaten nicht stören.
+  const random = (n: number) => Math.floor(Math.random() * n);
+  const day = `20${90 + random(10)}-0${1 + random(9)}-1${random(10)}`;
+  const base: ImportRow = {
+    date: day,
+    time: "14:00",
+    end: "15:30",
+    home: "TSV",
+    away: "Gast",
+    venue: key + "-A",
+    number: "",
+    teamLabel: "",
+    teamId: ownTeam,
+    ownHome: true,
+    league: "",
+  };
+  await hallWrite(hallId, (tx) =>
+    importMatches(tx, [
+      base,
+      { ...base, venue: key + "-B", time: "16:00", end: "17:30" },
+    ]),
+  );
+  const result = await hallWrite(hallId, (tx) =>
+    generateSeason(tx, {
+      from: day,
+      to: day,
+      before: 60,
+      after: 0,
+      duration: 120,
+      people: 2,
+      matchBefore: 0,
+      matchAfter: 0,
+      travel: 0,
+      pause: 0,
+      max: 10,
+      teamIds: [ownTeam, otherTeam],
+      excluded: [],
+      targets: {},
+      blocks: [],
+      rules: [],
+      blockedMemberIds: [],
+      days: [{ day, merge: true, cakes: 2, extra: [day + "T13:00"] }],
+    }),
+  );
+  expect(result).toMatchObject({ created: 1, cakes: { created: 2, assigned: 2 } });
+  const plan = await db.hallPlan.findFirstOrThrow({
+    where: { day, venue: { startsWith: key } },
+    include: { shifts: { orderBy: { startsAt: "asc" } }, cakes: true },
+  });
+  expect(plan.venue).toBe(`${key}-A + ${key}-B`);
+  expect(plan.shifts.map((shift) => shift.requiredHelpers)).toEqual([3, 2, 2]);
+  expect(new Set(plan.cakes.map((cake) => cake.teamId))).toEqual(
+    new Set([ownTeam, otherTeam]),
+  );
 });
 
 test("staffing is scoped to team managers and editable in place after publication", async () => {
@@ -604,4 +663,28 @@ test("festival save allows team managers to change only their own shift names", 
     day: "2085-10-15",
     publishedAt: null,
   });
+});
+
+test("importing a league row creates the missing club team once", async () => {
+  const name = `DEMO weibliche B-Jugend ${key.slice(0, 8)}`;
+  const row: ImportRow = {
+    date: "2086-03-07",
+    time: "10:00",
+    end: "11:15",
+    home: "TSV Denkendorf",
+    away: "Gast",
+    venue: key,
+    number: `neu-${key.slice(0, 8)}`,
+    teamLabel: name,
+    teamId: `new:${name}`,
+    ownHome: true,
+    league: "wB-BK-2-NA",
+  };
+  const result = await hallWrite(hallId, (tx) =>
+    importMatches(tx, [row, { ...row, number: `neu2-${key.slice(0, 8)}`, time: "12:00", end: "13:15" }]),
+  );
+  expect(result).toMatchObject({ inserted: 2, teams: 1 });
+  const team = await db.team.findUniqueOrThrow({ where: { name } });
+  expect(team.ageGroup).toBe("B-Jugend");
+  expect(await db.hallMatch.count({ where: { teamId: team.id } })).toBe(2);
 });

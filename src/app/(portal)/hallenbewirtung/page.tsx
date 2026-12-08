@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { CakeList } from "./cakes";
 import { requireReadyUser } from "@/lib/auth";
 import { can } from "@/lib/roles";
 import { dayOf, hallDay, overlap, wallValue } from "@/lib/hall/planner";
@@ -126,6 +127,18 @@ export default async function HallPage({
                 ],
               },
             },
+          },
+          cakes: {
+            where: viewFullPlans
+              ? {}
+              : {
+                  OR: [
+                    { plan: { publishedAt: { not: null } } },
+                    { teamId: { in: managedTeams } },
+                  ],
+                },
+            orderBy: { position: "asc" },
+            include: { team: { select: { name: true } } },
           },
           tasks: {
             where: viewFullPlans
@@ -500,6 +513,20 @@ export default async function HallPage({
                   />
                 )}
               </FestEditMode>
+              <CakeList
+                planId={plan.id}
+                cakes={plan.cakes.map((cake) => ({
+                  id: cake.id,
+                  position: cake.position,
+                  revision: cake.revision,
+                  teamId: cake.teamId,
+                  team: cake.team?.name ?? null,
+                  bakerName: cake.bakerName,
+                }))}
+                teams={teamChoices}
+                manager={manager}
+                managedTeams={managedTeams}
+              />
             </article>
           );
         })}

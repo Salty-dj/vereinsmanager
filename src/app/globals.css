@@ -1354,6 +1354,50 @@ details[open] > summary {
 .hall-plan {
   scroll-margin-top: 20px;
 }
+.hall-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.hall-day {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.hall-day p {
+  margin: 0;
+}
+.hall-cakes {
+  display: grid;
+  gap: 8px;
+}
+.hall-cakes h4,
+.hall-cakes ul {
+  margin: 0;
+}
+.hall-cakes ul {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.hall-cake {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.hall-cake-form {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
 .hall-staffing-form,
 .hall-staffing-form fieldset {
   display: grid;
