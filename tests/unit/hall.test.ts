@@ -12,7 +12,12 @@ import {
   type Slot,
 } from "../../src/lib/hall/planner";
 import { proposeRules } from "../../src/lib/hall/rule-text";
-import { defaultDurations, matchMinutes } from "../../src/lib/hall/league";
+import { gamesFrom } from "../../src/lib/hall/bwhv";
+import {
+  classify,
+  defaultDurations,
+  matchMinutes,
+} from "../../src/lib/hall/league";
 
 const time = (hour: number, day = 12) => new Date(Date.UTC(2027, 0, day, hour));
 const slot = (
@@ -242,4 +247,69 @@ test("match end uses BWHV play time plus surcharge, festivals as a whole", () =>
   expect(matchMinutes("D-Jugend", defaultDurations, 15)).toBe(55);
   expect(matchMinutes("F-Jugend", defaultDurations)).toBe(120);
   expect(matchMinutes(null, defaultDurations)).toBe(80);
+});
+
+test("BWHV club schedule becomes games with results", () => {
+  const page = [
+    {
+      menu: { period: { selectedID: "142" }, dt: { list: {} } },
+      content: {
+        classes: [
+          {
+            gClassSname: "M-VL-1-BW",
+            games: [
+              {
+                gNo: "900712",
+                gDate: "05.12.26",
+                gTime: "20:00",
+                gHomeTeam: "TSV Denkendorf",
+                gGuestTeam: "TV Altenstadt",
+                gGymnasiumNo: "4009",
+                gGymnasiumName: "Sporthalle",
+                gHomeGoals: "24",
+                gGuestGoals: "24",
+              },
+              {
+                gNo: "900799",
+                gDate: "17.04.27",
+                gTime: "18:00",
+                gHomeTeam: "SG Weinstadt",
+                gGuestTeam: "TSV Denkendorf 2",
+                gGymnasiumNo: "3002",
+                gGymnasiumName: "Halle",
+                gHomeGoals: " ",
+                gGuestGoals: " ",
+              },
+              { gNo: "1", gDate: "", gTime: "", gHomeTeam: "spielfrei" },
+            ],
+          },
+        ],
+      },
+    },
+  ][0];
+  expect(gamesFrom(page)).toEqual([
+    {
+      number: "900712",
+      league: "M-VL-1-BW",
+      date: "2026-12-05",
+      time: "20:00",
+      home: "TSV Denkendorf",
+      away: "TV Altenstadt",
+      venue: "4009",
+      homeGoals: 24,
+      guestGoals: 24,
+    },
+    {
+      number: "900799",
+      league: "M-VL-1-BW",
+      date: "2027-04-17",
+      time: "18:00",
+      home: "SG Weinstadt",
+      away: "TSV Denkendorf 2",
+      venue: "3002",
+      homeGoals: null,
+      guestGoals: null,
+    },
+  ]);
+  expect(classify("M40-SRM", "TSV Denkendorf", "X")?.label).toBe("Männer Ü40");
 });

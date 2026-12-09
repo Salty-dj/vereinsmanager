@@ -4,11 +4,13 @@ import { z } from "zod";
 import { assertOrigin, requirePermission, requireReadyUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DutyError } from "@/lib/duty-input";
+import { fetchClubGames } from "@/lib/hall/bwhv";
 import { readSchedule, readScheduleText } from "@/lib/hall/import";
 import { hallDay, optionsSchema } from "@/lib/hall/planner";
 import { proposeRules } from "@/lib/hall/rule-text";
 import {
   cakeSchema,
+  changeMatch,
   createPlanSchema,
   editPlanSchema,
   generateSeason,
@@ -21,6 +23,7 @@ import {
   hallWrite,
   importMatches,
   importSchema,
+  matchChangeSchema,
   newPlan,
   publishPlan,
   savePlan,
@@ -29,6 +32,7 @@ import {
   saveShiftStaffing,
   seasonDays,
   shiftStaffingSchema,
+  syncBwhv,
 } from "@/lib/hall/service";
 
 const publishSchema = z.object({
@@ -43,6 +47,7 @@ const command = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("publish"), data: publishSchema }),
   z.object({ kind: z.literal("import"), data: importSchema }),
   z.object({ kind: z.literal("generate"), data: optionsSchema }),
+  z.object({ kind: z.literal("match"), data: matchChangeSchema }),
 ]);
 
 export async function updateFest(input: unknown) {
@@ -111,11 +116,58 @@ export async function updateHallCake(input: unknown) {
   }
 }
 
+/** Spiele und Ergebnisse des TSV Denkendorf vom BWHV holen. */
+export async function syncHallFromBwhv() {
+  const actor = await requirePermission("hall");
+  await assertOrigin();
+  let games;
+  try {
+    games = await fetchClubGames();
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: `Der BWHV-Spielplan ist gerade nicht erreichbar. ${
+        error instanceof Error ? error.message : ""
+      }`.trim(),
+    };
+  }
+  try {
+    const result = await hallWrite(actor.id, async (tx) => {
+      const summary = await syncBwhv(tx, games);
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: "HALL_BWHV_SYNC",
+          entityType: "HallMatch",
+          entityId: null,
+        },
+      });
+      return summary;
+    });
+    revalidatePath("/hallenbewirtung");
+    return { ok: true as const, result };
+  } catch (error) {
+    console.error(
+      "BWHV sync failed",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return {
+      ok: false as const,
+      error:
+        error instanceof HallError
+          ? error.message
+          : "Der Abgleich mit dem BWHV ist fehlgeschlagen.",
+    };
+  }
+}
+
 /** Heimspieltage für das Auswahlmenü vor dem Erstellen der Dienste. */
 export async function previewHallDays(from: string, to: string) {
   await requirePermission("hall");
   await assertOrigin();
-  const range = z.object({ from: hallDay, to: hallDay }).safeParse({ from, to });
+  const range = z
+    .object({ from: hallDay, to: hallDay })
+    .safeParse({ from, to });
   if (!range.success || range.data.from > range.data.to)
     return { error: "Bitte einen gültigen Zeitraum wählen." };
   return {
@@ -178,6 +230,8 @@ export async function runHallCommand(input: unknown) {
             return importMatches(tx, value.data);
           case "generate":
             return generateSeason(tx, value.data);
+          case "match":
+            return changeMatch(tx, value.data);
         }
       })();
       await tx.auditLog.create({
@@ -227,7 +281,9 @@ export async function previewHallImport(data: FormData) {
       value.trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
     for (const row of rows) {
       const byLabel = row.teamLabel
-        ? teams.filter(({ name }) => normalize(name) === normalize(row.teamLabel))
+        ? teams.filter(
+            ({ name }) => normalize(name) === normalize(row.teamLabel),
+          )
         : [];
       const matches = byLabel.length
         ? byLabel

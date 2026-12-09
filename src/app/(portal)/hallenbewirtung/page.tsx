@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { CakeList } from "./cakes";
+import { MatchList } from "./schedule";
 import { requireReadyUser } from "@/lib/auth";
 import { can } from "@/lib/roles";
 import { dayOf, hallDay, overlap, wallValue } from "@/lib/hall/planner";
-import { hallPlanScope } from "@/lib/hall/service";
+import { fetchClubGames } from "@/lib/hall/bwhv";
+import { dailyBwhvSync, hallPlanScope } from "@/lib/hall/service";
 import {
   FestEditMode,
   FestTaskNames,
@@ -62,6 +65,15 @@ export default async function HallPage({
   const actor = await requireReadyUser();
   const manager = can(actor.roles, "hall");
   const admin = can(actor.roles, "club");
+  // Einmal am Tag im Hintergrund Spiele und Ergebnisse vom BWHV holen.
+  after(() =>
+    dailyBwhvSync(fetchClubGames).catch((error) =>
+      console.error(
+        "Daily BWHV sync failed",
+        error instanceof Error ? error.name : "unknown",
+      ),
+    ),
+  );
   const params = await searchParams;
   const today = dayOf(new Date());
   const parsed = hallDay.safeParse(params.date);
@@ -100,8 +112,8 @@ export default async function HallPage({
   const mayViewPublished = own ? own.active : actor.roles.includes("MEMBER");
   const viewFullPlans = manager || managedTeams.length > 0;
   const scope = viewFullPlans ? {} : hallPlanScope([], mayViewPublished);
-  const [plans, teams, members, accounts, allSeason, games] = await Promise.all(
-    [
+  const [plans, teams, members, accounts, allSeason, games, seasonMatches] =
+    await Promise.all([
       db.hallPlan.findMany({
         where: { day: bounds, ...scope },
         orderBy: [{ startsAt: "asc" }, { venue: "asc" }],
@@ -217,8 +229,19 @@ export default async function HallPage({
         },
         orderBy: { startsAt: "asc" },
       }),
-    ],
-  );
+      manager
+        ? db.hallMatch.findMany({
+            where: {
+              startsAt: {
+                gte: new Date(shiftDay(from, -1)),
+                lt: new Date(shiftDay(to, 2)),
+              },
+            },
+            orderBy: [{ startsAt: "asc" }, { venue: "asc" }],
+            include: { team: { select: { name: true } } },
+          })
+        : [],
+    ]);
   const choices = members
     .filter(({ active }) => active)
     .map((member) => ({
@@ -252,6 +275,31 @@ export default async function HallPage({
         <div className="stack hall-editor">
           <CreatePlan />
           <ImportSchedule teams={teams} />
+          <MatchList
+            season={`${season}/${season + 1}`}
+            today={today}
+            teams={teamChoices}
+            matches={seasonMatches
+              .filter(({ startsAt }) => {
+                const day = dayOf(startsAt);
+                return day >= from && day <= to;
+              })
+              .map((match) => ({
+                id: match.id,
+                day: dayOf(match.startsAt),
+                start: wallValue(match.startsAt).slice(11),
+                end: wallValue(match.endsAt).slice(11),
+                teamId: match.teamId,
+                team: match.team.name,
+                home: match.home,
+                away: match.away,
+                venue: match.venue,
+                number: match.number,
+                ownHome: match.ownHome,
+                homeGoals: match.homeGoals,
+                guestGoals: match.guestGoals,
+              }))}
+          />
           <SeasonPlanner teams={teams} members={choices} from={from} to={to} />
           <HallTeamManagers
             teams={teams}

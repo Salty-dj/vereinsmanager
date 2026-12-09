@@ -76,6 +76,13 @@ export function classify(league: string, home = "", away = "") {
       group: "Erwachsene" as DurationGroup,
     };
   }
+  // Seniorenteams, z. B. „M40“ → „Männer Ü40“.
+  const senior = code.match(/^([MF])(\d{2})$/);
+  if (senior)
+    return {
+      label: `${senior[1] === "M" ? "Männer" : "Frauen"} Ü${senior[2]}${number > 1 ? ` ${number}` : ""}`,
+      group: "Erwachsene" as DurationGroup,
+    };
   const youth = code.match(/^([mwg])([A-F])$/);
   if (!youth) return null;
   const group = `${youth[2]}-Jugend` as DurationGroup;

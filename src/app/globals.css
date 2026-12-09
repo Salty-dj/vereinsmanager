@@ -2812,3 +2812,28 @@ a.badge {
     font-size: 15px;
   }
 }
+.hall-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.hall-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.hall-sync {
+  display: grid;
+  gap: 6px;
+}
+.hall-sync p {
+  margin: 0;
+}
+.hall-score {
+  white-space: nowrap;
+}

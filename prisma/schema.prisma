@@ -712,18 +712,22 @@ model HallTask {
 }
 
 model HallMatch {
-  id        String   @id @default(cuid())
-  sourceKey String   @unique
-  number    String?
-  teamId    String
-  home      String
-  away      String
-  venue     String
-  ownHome   Boolean
-  startsAt  DateTime
-  endsAt    DateTime
-  team      Team     @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  id         String   @id @default(cuid())
+  sourceKey  String   @unique
+  number     String?
+  teamId     String
+  home       String
+  away       String
+  venue      String
+  ownHome    Boolean
+  startsAt   DateTime
+  endsAt     DateTime
+  /// Ergebnis laut BWHV (handball4all), sobald gespielt.
+  homeGoals  Int?
+  guestGoals Int?
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Restrict)
 
   @@index([startsAt])
+  @@index([number])
   @@index([teamId, startsAt])
 }

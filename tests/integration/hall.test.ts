@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { db } from "../../src/lib/db";
 import {
+  changeMatch,
+  syncBwhv,
+  bwhvSyncDue,
+  dailyBwhvSync,
   generateSeason,
   hallWrite,
   importMatches,
@@ -687,4 +691,146 @@ test("importing a league row creates the missing club team once", async () => {
   const team = await db.team.findUniqueOrThrow({ where: { name } });
   expect(team.ageGroup).toBe("B-Jugend");
   expect(await db.hallMatch.count({ where: { teamId: team.id } })).toBe(2);
+});
+
+test("imported matches can be switched to away and deleted", async () => {
+  const row: ImportRow = {
+    date: "2091-05-04",
+    time: "15:00",
+    end: "16:20",
+    home: "TSV",
+    away: "Gast",
+    venue: key + "-plan",
+    number: "",
+    teamLabel: "",
+    teamId: ownTeam,
+    ownHome: true,
+    league: "",
+  };
+  await hallWrite(hallId, (tx) => importMatches(tx, [row]));
+  const match = await db.hallMatch.findFirstOrThrow({
+    where: { venue: row.venue },
+  });
+  await hallWrite(hallId, (tx) =>
+    changeMatch(tx, { action: "home", id: match.id, ownHome: false }),
+  );
+  expect(
+    (await db.hallMatch.findUniqueOrThrow({ where: { id: match.id } }))
+      .ownHome,
+  ).toBe(false);
+  expect(
+    await hallWrite(hallId, (tx) =>
+      changeMatch(tx, { action: "delete", ids: [match.id] }),
+    ),
+  ).toEqual({ changed: 1 });
+  expect(await db.hallMatch.count({ where: { id: match.id } })).toBe(0);
+});
+
+test("BWHV sync adds away games, moves known games and stores results", async () => {
+  const known = key.slice(0, 8) + "1";
+  const away = key.slice(0, 8) + "2";
+  const offset = Math.floor(Math.random() * 20000);
+  const day = (n: number) =>
+    new Date(Date.UTC(2100, 0, 1 + offset + n)).toISOString().slice(0, 10);
+  await hallWrite(hallId, (tx) =>
+    importMatches(tx, [
+      {
+        date: day(0),
+        time: "18:00",
+        end: "19:20",
+        home: "TSV Denkendorf",
+        away: "Gast",
+        venue: "4009",
+        number: known,
+        teamLabel: "",
+        teamId: ownTeam,
+        ownHome: true,
+        league: "",
+      },
+    ]),
+  );
+  const result = await hallWrite(hallId, (tx) =>
+    syncBwhv(tx, [
+      {
+        number: known,
+        league: "M-VL-1-BW",
+        date: day(0),
+        time: "19:00",
+        home: "TSV Denkendorf",
+        away: "Gast",
+        venue: "4009",
+        homeGoals: 30,
+        guestGoals: 28,
+      },
+      {
+        number: away,
+        league: "wB-BK-2-NA",
+        date: day(1),
+        time: "14:00",
+        home: "SG Fremd",
+        away: "TSV Denkendorf",
+        venue: "7777",
+        homeGoals: 20,
+        guestGoals: 21,
+      },
+    ]),
+  );
+  expect(result).toMatchObject({ found: 2, added: 1, updated: 1 });
+  const moved = await db.hallMatch.findFirstOrThrow({
+    where: { number: known },
+  });
+  expect(wallValue(moved.startsAt)).toBe(`${day(0)}T19:00`);
+  expect(wallValue(moved.endsAt)).toBe(`${day(0)}T20:20`);
+  expect([moved.homeGoals, moved.guestGoals, moved.teamId]).toEqual([
+    30,
+    28,
+    ownTeam,
+  ]);
+  const added = await db.hallMatch.findFirstOrThrow({
+    where: { number: away },
+    include: { team: true },
+  });
+  expect(added.ownHome).toBe(false);
+  expect(added.team.name).toBe("weibliche B-Jugend");
+  expect([added.homeGoals, added.guestGoals]).toEqual([20, 21]);
+  expect(wallValue(added.endsAt)).toBe(`${day(1)}T15:10`);
+});
+
+test("daily BWHV sync runs once per German calendar day", async () => {
+  const attempts = [
+    "HALL_BWHV_SYNC",
+    "HALL_BWHV_SYNC_AUTO",
+    "HALL_BWHV_SYNC_FAILED",
+  ];
+  await db.auditLog.deleteMany({ where: { action: { in: attempts } } });
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    return [];
+  };
+  expect(await dailyBwhvSync(load)).toMatchObject({ found: 0, added: 0 });
+  expect(await dailyBwhvSync(load)).toBeNull();
+  expect(loads).toBe(1);
+
+  const last = (createdAt: Date) =>
+    ({
+      auditLog: { findFirst: async () => ({ createdAt }) },
+    }) as unknown as Parameters<typeof bwhvSyncDue>[0];
+  // 23:30 UTC on 8 Dec is already 9 Dec in Germany.
+  const now = new Date("2026-12-08T23:30:00Z");
+  expect(await bwhvSyncDue(last(new Date("2026-12-08T22:50:00Z")), now)).toBe(
+    true,
+  );
+  expect(await bwhvSyncDue(last(new Date("2026-12-08T23:10:00Z")), now)).toBe(
+    false,
+  );
+
+  await db.auditLog.deleteMany({ where: { action: { in: attempts } } });
+  expect(
+    await dailyBwhvSync(async () => {
+      throw new Error("offline");
+    }),
+  ).toBeNull();
+  expect(await bwhvSyncDue()).toBe(false);
+  await db.auditLog.deleteMany({ where: { action: { in: attempts } } });
 });

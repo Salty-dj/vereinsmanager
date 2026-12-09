@@ -4,7 +4,8 @@ import { db } from "../db";
 import { dutyTime } from "../duty-input";
 import { can } from "../roles";
 import { fixture, importRowSchema, type ImportRow } from "./import";
-import { classify } from "./league";
+import type { BwhvGame } from "./bwhv";
+import { classify, clubNumber, defaultDurations, matchMinutes } from "./league";
 import {
   dayOf,
   hallDay,
@@ -155,6 +156,64 @@ export function hallWrite<T>(
     if (!can(roles, "hall")) throw new HallError("Zugriff nicht erlaubt.");
     return operation(tx);
   });
+}
+
+const bwhvAttempts = [
+  "HALL_BWHV_SYNC",
+  "HALL_BWHV_SYNC_AUTO",
+  "HALL_BWHV_SYNC_FAILED",
+];
+
+const berlinDay = (value: Date) =>
+  value.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
+
+/** Whether today (German time) has not yet seen a BWHV sync or sync attempt. */
+export async function bwhvSyncDue(
+  client: Pick<Tx, "auditLog"> = db,
+  now = new Date(),
+) {
+  const last = await client.auditLog.findFirst({
+    where: { action: { in: bwhvAttempts } },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return !last || berlinDay(last.createdAt) !== berlinDay(now);
+}
+
+/**
+ * Daily BWHV sync without a signed-in user: runs at most once per day,
+ * started when someone opens the hall page. A failed download also counts,
+ * so an unreachable BWHV is not asked again on every page view.
+ */
+export async function dailyBwhvSync(load: () => Promise<BwhvGame[]>) {
+  if (!(await bwhvSyncDue())) return null;
+  let games: BwhvGame[];
+  try {
+    games = await load();
+  } catch {
+    await db.auditLog.create({
+      data: { action: "HALL_BWHV_SYNC_FAILED", entityType: "HallMatch" },
+    });
+    return null;
+  }
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(14072002)`;
+      if (!(await bwhvSyncDue(tx))) return null;
+      const summary = await syncBwhv(tx, games);
+      await tx.auditLog.create({
+        data: {
+          actorId: null,
+          action: "HALL_BWHV_SYNC_AUTO",
+          entityType: "HallMatch",
+          entityId: null,
+          details: summary,
+        },
+      });
+      return summary;
+    },
+    { isolationLevel: "ReadCommitted", maxWait: 8000, timeout: 60000 },
+  );
 }
 
 export function saveHallManagers(
@@ -1106,9 +1165,9 @@ export async function generateSeason(tx: Tx, options: Options) {
             requiredHelpers:
               options.people +
               Number(
-                extras.get(plan.generatedKey ?? "")?.has(
-                  wallValue(slot.startsAt),
-                ) ?? false,
+                extras
+                  .get(plan.generatedKey ?? "")
+                  ?.has(wallValue(slot.startsAt)) ?? false,
               ),
           }),
         ),
@@ -1486,8 +1545,7 @@ export function saveCake(actorId: string, input: z.infer<typeof cakeSchema>) {
           },
           select: { memberId: true },
         }));
-      if (!allowed || teamChange)
-        throw new HallError("Zugriff nicht erlaubt.");
+      if (!allowed || teamChange) throw new HallError("Zugriff nicht erlaubt.");
     }
     if (
       teamChange &&
@@ -1504,4 +1562,137 @@ export function saveCake(actorId: string, input: z.infer<typeof cakeSchema>) {
       },
     });
   });
+}
+
+export const matchChangeSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("delete"), ids: z.array(id).min(1).max(1000) }),
+  z.object({ action: z.literal("home"), id, ownHome: z.boolean() }),
+]);
+
+/** Importiertes Spiel löschen oder „Spiel in unserer Halle“ umschalten. */
+export async function changeMatch(
+  tx: Tx,
+  input: z.infer<typeof matchChangeSchema>,
+) {
+  if (input.action === "delete") {
+    const { count } = await tx.hallMatch.deleteMany({
+      where: { id: { in: input.ids } },
+    });
+    return { changed: count };
+  }
+  const { count } = await tx.hallMatch.updateMany({
+    where: { id: input.id },
+    data: { ownHome: input.ownHome },
+  });
+  if (!count) throw new HallError("Das Spiel gibt es nicht mehr.");
+  return { changed: count };
+}
+
+const addMinutes = (time: string, minutes: number) => {
+  const [hours, mins] = time.split(":").map(Number);
+  const total = (hours * 60 + mins + minutes) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
+
+/**
+ * Gleicht die Spiele mit dem BWHV ab: neue Spiele (auch auswärts) werden
+ * angelegt, bekannte Spiele (gleiche Spielnummer) bekommen neue Termine,
+ * Hallen und Ergebnisse. „Spiel in unserer Halle“ und die Mannschaft
+ * bestehender Spiele bleiben, wie sie in der App eingestellt sind.
+ */
+export async function syncBwhv(tx: Tx, games: BwhvGame[]) {
+  const teams = await tx.team.findMany({ select: { id: true, name: true } });
+  const byName = new Map(
+    teams.map((team) => [team.name.toLocaleLowerCase("de"), team.id]),
+  );
+  const halls = new Set(
+    games.filter((g) => clubNumber(g.home) !== null).map((g) => g.venue),
+  );
+  const first = games[0]?.date ?? "2000-01-01";
+  const last = games.at(-1)?.date ?? "2000-01-01";
+  const known = await tx.hallMatch.findMany({
+    where: {
+      number: { in: games.map(({ number }) => number) },
+      startsAt: {
+        gte: new Date(+new Date(first) - 60 * 86400000),
+        lt: new Date(+new Date(last) + 60 * 86400000),
+      },
+    },
+  });
+  const byNumber = new Map(known.map((match) => [match.number, match]));
+  const fresh: ImportRow[] = [];
+  let skipped = 0;
+  let updated = 0;
+  for (const game of games) {
+    const match = byNumber.get(game.number);
+    const group = classify(game.league, game.home, game.away);
+    if (!match) {
+      if (!group) {
+        skipped++;
+        continue;
+      }
+      fresh.push({
+        date: game.date,
+        time: game.time,
+        end: addMinutes(game.time, matchMinutes(group.group, defaultDurations)),
+        home: game.home,
+        away: game.away,
+        venue: game.venue,
+        number: game.number,
+        teamLabel: group.label,
+        teamId:
+          byName.get(group.label.toLocaleLowerCase("de")) ??
+          `new:${group.label}`,
+        ownHome: halls.has(game.venue),
+        league: game.league,
+      });
+      continue;
+    }
+    const startsAt = dutyTime(`${game.date}T${game.time}`);
+    const moved = +startsAt !== +match.startsAt;
+    const data = {
+      home: game.home,
+      away: game.away,
+      venue: game.venue,
+      homeGoals: game.homeGoals,
+      guestGoals: game.guestGoals,
+      ...(moved
+        ? {
+            startsAt,
+            endsAt: new Date(+startsAt + (+match.endsAt - +match.startsAt)),
+          }
+        : {}),
+    };
+    if (
+      moved ||
+      match.home !== data.home ||
+      match.away !== data.away ||
+      match.venue !== data.venue ||
+      match.homeGoals !== data.homeGoals ||
+      match.guestGoals !== data.guestGoals
+    ) {
+      await tx.hallMatch.update({ where: { id: match.id }, data });
+      updated++;
+    }
+  }
+  const imported = fresh.length
+    ? await importMatches(tx, fresh)
+    : { inserted: 0, duplicates: 0, teams: 0 };
+  // Ergebnisse auch bei gerade neu angelegten Spielen eintragen.
+  for (const game of games)
+    if (
+      game.homeGoals !== null &&
+      fresh.some(({ number }) => number === game.number)
+    )
+      await tx.hallMatch.updateMany({
+        where: { number: game.number, homeGoals: null },
+        data: { homeGoals: game.homeGoals, guestGoals: game.guestGoals },
+      });
+  return {
+    found: games.length,
+    added: imported.inserted,
+    updated,
+    teams: imported.teams,
+    skipped: skipped + imported.duplicates,
+  };
 }
